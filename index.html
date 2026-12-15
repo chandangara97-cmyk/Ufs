@@ -1837,22 +1837,25 @@ let sig='';setInterval(()=>{const s=D.blocks.size+'|'+Object.values(FL).map(a=>a
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const stamp=()=>new Date().toLocaleString();
  const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');items=Array.isArray(v)?v:[]}catch(e){items=[]}};
- const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(items));$('msr_msg').textContent='Saved in this browser.'}catch(e){$('msr_msg').textContent='Could not save: browser storage may be full or disabled.'}};
+ const LAST={},PEND=new Set(),sg=x=>JSON.stringify({...x,updated:0,rev:0}),curTown=()=>window.UFSCloud&&UFSCloud.ok()?UFSCloud.town():'';
+ const V=()=>{const t=curTown();return t?items.filter(x=>!x.tk||x.tk===t):items};
+ const store=()=>{localStorage.setItem(KEY,JSON.stringify(items))};
+ const persist=()=>{items.forEach(x=>{if(curTown()&&!x.tk)x.tk=curTown();const s=sg(x);if(LAST[x.id]!==s){x.updated=Date.now();x.rev=(x.rev||0)+1;LAST[x.id]=s;PEND.add(x.id)}});try{store();$('msr_msg').textContent='Saved in this browser.'}catch(e){$('msr_msg').textContent='Could not save: browser storage may be full or disabled.'}cloudSoon()};
  const makeId=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return 'OBS-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+Math.random().toString(36).slice(2,7).toUpperCase()};
  const val=id=>$(id).value.trim();
  const reset=()=>{editing=null;['jso','town','iv','ward','block','assignee','original','required','evidence'].forEach(k=>$('msr_'+k).value='');$('msr_category').selectedIndex=0;$('msr_level').value='Moderate';$('msr_form_title').textContent='Raise a scrutiny observation';$('msr_save').textContent='Save observation';$('msr_cancel').hidden=true};
- const stats=()=>{const active=items.filter(x=>!['Accepted','Closed'].includes(x.status)).length;const critical=items.filter(x=>x.severity==='Critical'&&!['Accepted','Closed'].includes(x.status)).length;const returned=items.filter(x=>x.status==='Returned'||x.status==='Reopened').length;$('msr_stats').innerHTML=`<span class="chip">${items.length} total</span><span class="chip miss">${active} active</span><span class="chip bad">${critical} critical active</span><span class="chip else">${returned} returned / reopened</span>`};
+ const stats=()=>{const active=V().filter(x=>!['Accepted','Closed'].includes(x.status)).length;const critical=V().filter(x=>x.severity==='Critical'&&!['Accepted','Closed'].includes(x.status)).length;const returned=V().filter(x=>x.status==='Returned'||x.status==='Reopened').length;$('msr_stats').innerHTML=`<span class="chip">${V().length} total</span><span class="chip miss">${active} active</span><span class="chip bad">${critical} critical active</span><span class="chip else">${returned} returned / reopened</span>`};
  const latest=x=>x.history?.length?x.history[x.history.length-1]:null;
  const render=()=>{
    stats(); const q=val('msr_search').toLowerCase(), st=val('msr_status'), sev=val('msr_severity');
-   const list=items.filter(x=>(!st||x.status===st)&&(!sev||x.severity===sev)&&(!q||[x.id,x.jso,x.town,x.iv,x.ward,x.block,x.original,x.required,x.assignee,x.category].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.created-a.created);
+   const list=V().filter(x=>(!st||x.status===st)&&(!sev||x.severity===sev)&&(!q||[x.id,x.jso,x.town,x.iv,x.ward,x.block,x.original,x.required,x.assignee,x.category].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.created-a.created);
    $('msr_rows').innerHTML=list.length?list.map(x=>{const u=latest(x);return `<tr><td><b>${esc(x.id)}</b><br><span class="sm">${esc(new Date(x.created).toLocaleDateString())}</span></td><td>${esc([x.town,x.iv&&'IV '+x.iv,x.ward&&'Ward '+x.ward,x.block&&'Block '+x.block].filter(Boolean).join(' / '))}<br><span class="sm">${esc(x.jso||'JSO not specified')}</span></td><td><b>${esc(x.category)}</b><br>${esc(x.original)}</td><td>${esc(x.severity)}</td><td>${esc(x.status)}</td><td>${u?esc(u.date+' — '+u.note):'No updates'}</td><td><button class="alt" data-view="${esc(x.id)}">View / update</button> <button class="alt" data-edit="${esc(x.id)}">Edit details</button></td></tr>`}).join(''):'<tr><td colspan="7">No observations match the current filters.</td></tr>';
  };
  const formData=()=>({jso:val('msr_jso'),town:val('msr_town'),iv:val('msr_iv'),ward:val('msr_ward'),block:val('msr_block'),category:$('msr_category').value,severity:$('msr_level').value,assignee:val('msr_assignee'),original:val('msr_original'),required:val('msr_required'),evidence:val('msr_evidence')});
  $('msr_save').onclick=()=>{
    const d=formData();if(!d.original){$('msr_msg').textContent='Enter the original scrutiny point before saving.';return}
-   if(editing){const x=items.find(z=>z.id===editing);if(!x)return;Object.assign(x,{jso:d.jso,town:d.town,iv:d.iv,ward:d.ward,block:d.block,category:d.category,severity:d.severity,assignee:d.assignee,required:d.required,evidence:d.evidence});x.history.push({date:stamp(),status:x.status,note:'Observation details updated. Original scrutiny point retained.'});}
-   else items.push({id:makeId(),created:Date.now(),createdText:stamp(),...d,status:'Raised',history:[{date:stamp(),status:'Raised',note:'Observation raised.'}]});
+   if(editing){const x=items.find(z=>z.id===editing);if(!x)return;Object.assign(x,{jso:d.jso,town:d.town,iv:d.iv,ward:d.ward,block:d.block,category:d.category,severity:d.severity,assignee:d.assignee,required:d.required,evidence:d.evidence});x.history.push({date:stamp(),t:Date.now(),status:x.status,note:'Observation details updated. Original scrutiny point retained.'});}
+   else items.push({id:makeId(),created:Date.now(),createdText:stamp(),tk:curTown(),...d,status:'Raised',history:[{date:stamp(),t:Date.now(),status:'Raised',note:'Observation raised.'}]});
    persist();reset();render();
  };
  $('msr_cancel').onclick=reset;
@@ -1863,7 +1866,7 @@ let sig='';setInterval(()=>{const s=D.blocks.size+'|'+Object.values(FL).map(a=>a
    if(ed){const x=items.find(z=>z.id===ed.dataset.edit);if(!x)return;editing=x.id;[['jso','jso'],['town','town'],['iv','iv'],['ward','ward'],['block','block'],['assignee','assignee'],['original','original'],['required','required'],['evidence','evidence']].forEach(([a,b])=>$('msr_'+a).value=x[b]||'');$('msr_category').value=x.category;$('msr_level').value=x.severity;$('msr_form_title').textContent='Edit observation details';$('msr_save').textContent='Save details';$('msr_cancel').hidden=false;window.scrollTo({top:$('manual-scrutiny').offsetTop,behavior:'smooth'})}
  };
  function showDetail(id){const x=items.find(z=>z.id===id);if(!x)return;const d=$('msr_detail');d.hidden=false;d.innerHTML=`<h3>${esc(x.id)} — update and verification history</h3><p><b>Original scrutiny point (preserved)</b><br>${esc(x.original)}</p><p><b>Required correction:</b> ${esc(x.required||'Not specified')}<br><b>Evidence:</b> ${esc(x.evidence||'Not supplied')}</p><p><b>Current status:</b> ${esc(x.status)}</p><div class="bar"><label>New status<select id="msr_new_status">${statuses.map(s=>`<option ${s===x.status?'selected':''}>${s}</option>`).join('')}</select></label><label>Update / verification remarks<textarea id="msr_update_note" rows="2" placeholder="What was submitted, checked, accepted, rejected, or remains pending?"></textarea></label><button id="msr_add_update">Add dated update</button><button class="alt" id="msr_close_detail">Close</button></div><h4>History (oldest first)</h4><ol>${x.history.map(h=>`<li><b>${esc(h.date)} — ${esc(h.status)}</b><br>${esc(h.note)}</li>`).join('')}</ol>`;
-   $('msr_add_update').onclick=()=>{const note=$('msr_update_note').value.trim();if(!note){alert('Enter remarks for this status change.');return}const status=$('msr_new_status').value;x.status=status;x.history.push({date:stamp(),status,note});persist();render();showDetail(id)};
+   $('msr_add_update').onclick=()=>{const note=$('msr_update_note').value.trim();if(!note){alert('Enter remarks for this status change.');return}const status=$('msr_new_status').value;x.status=status;x.history.push({date:stamp(),t:Date.now(),status,note});persist();render();showDetail(id)};
    $('msr_close_detail').onclick=()=>{d.hidden=true};
  }
  const csvCell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -1873,7 +1876,34 @@ let sig='';setInterval(()=>{const s=D.blocks.size+'|'+Object.values(FL).map(a=>a
  $('msr_backup').onclick=()=>download('UFS_scrutiny_register_backup.json',JSON.stringify({schema:1,exported:stamp(),items},null,2),'application/json');
  $('msr_import_btn').onclick=()=>$('msr_import').click();
  $('msr_import').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text()),arr=Array.isArray(obj)?obj:obj.items;if(!Array.isArray(arr))throw Error('Invalid backup');const map=new Map(items.map(x=>[x.id,x]));arr.forEach(x=>{if(x&&x.id&&Array.isArray(x.history))map.set(x.id,x)});items=[...map.values()];persist();render();alert('Backup restored. Existing IDs were updated; new IDs were added.');}catch(err){alert('Could not restore this JSON backup: '+err.message)}e.target.value=''};
- load();render();
+ load();items.forEach(x=>LAST[x.id]=sg(x));render();
+
+ // ---- cloud sync (Firebase, encrypted per town) ----
+ const ts=x=>x.updated||x.created||0,hk=h=>h.date+'|'+h.status+'|'+h.note,asked={};let busy=false,lastTown='',lastAt=0,tm=null;
+ const cs=t=>{const e=$('msr_cloud');if(e)e.textContent=t};
+ $('msr_msg').insertAdjacentHTML('afterend','<div id="msr_cloud" class="sm" style="margin:4px 0"></div><button class="alt" id="msr_sync" type="button">Sync with cloud now</button>');
+ function merge(l,r){const a=ts(l)>=ts(r)?l:r,b=a===l?r:l,seen=new Set(),h=[];[...(a.history||[]),...(b.history||[])].forEach(e=>{const k=hk(e);if(!seen.has(k)){seen.add(k);h.push(e)}});h.sort((p,q)=>(p.t||0)-(q.t||0));return{...a,history:h,rev:Math.max(l.rev||0,r.rev||0)}}
+ async function cloudSync(){
+  if(busy)return;if(!(window.UFSCloud&&UFSCloud.ok())){cs('Cloud: not connected. These observations are saved in this browser only. Connect and open a town to store them in Firebase.');return}
+  busy=true;const t=UFSCloud.town();
+  try{
+   const loose=items.filter(x=>!x.tk);
+   if(loose.length&&!asked[t]){asked[t]=1;if(confirm(loose.length+' observation(s) on this device are not linked to any town. Link them to "'+t+'" and save to the cloud?'))loose.forEach(x=>{x.tk=t;x.updated=Date.now();x.rev=(x.rev||0)+1;PEND.add(x.id)})}
+   const remote=await UFSCloud.pull(),RM=new Map(remote.map(r=>[r.id,r])),push=new Set();let up=0,down=0;
+   for(const r of remote){r.tk=t;const i=items.findIndex(z=>z.id===r.id);
+    if(i<0){items.push(r);down++;continue}
+    const l=items[i];if(l.tk&&l.tk!==t)continue;const m=merge(l,r);
+    if(sg(m)!==sg(l)){items[i]=m;down++}
+    if(sg(m)!==sg(r))push.add(m.id)}
+   const out=items.filter(x=>x.tk===t&&(!RM.has(x.id)||PEND.has(x.id)||push.has(x.id)));
+   for(const x of out){await UFSCloud.push(x);PEND.delete(x.id);up++}
+   items.forEach(x=>LAST[x.id]=sg(x));try{store()}catch(e){}
+   lastTown=t;lastAt=Date.now();render();
+   cs('Cloud ('+t+'): synced at '+new Date().toLocaleTimeString()+' · '+up+' sent, '+down+' received. Stored encrypted under observations/.');
+  }catch(e){cs('Cloud sync failed: '+e.message+'. Data is still safe in this browser; it will retry.')}finally{busy=false}}
+ function cloudSoon(){clearTimeout(tm);tm=setTimeout(cloudSync,1500)}
+ $('msr_sync').onclick=cloudSync;
+ setInterval(()=>{const t=curTown();if(t!==lastTown&&t){cloudSync()}else if(t&&Date.now()-lastAt>60000){cloudSync()}else if(!t&&lastTown){lastTown='';render();cs('Cloud: not connected.')}},4000);
  // Add the new workspace to the existing tab router without changing its existing logic.
  const nav=document.getElementById('tabs');
  nav.addEventListener('click',e=>{if(e.target.dataset.t==='manual-scrutiny'){document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!=='manual-scrutiny');document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==='manual-scrutiny'));}});
@@ -2208,6 +2238,14 @@ async function go(){Q('#fb_em').value=Q('#lp_em').value.trim();Q('#fb_pw').value
 Q('#lp_go').onclick=go;Q('#lp_pw').onkeydown=e=>{if(e.key=='Enter')go()};
 Q('#lp_off').onclick=e=>{e.preventDefault();L.style.display='none'};
 if(Q('#lp_em').value)Q('#lp_pw').focus();else go();
+
+// ---- manual observations: encrypted, one node per observation (/ufs_scrutiny/<town>/observations/<id>) ----
+window.UFSCloud={
+ ok:()=>connected()&&!!ACT&&!!KEY,
+ town:()=>ACT?ACT.key:'',
+ async pull(){const m=await api('GET','/'+ACT.key+'/observations')||{},out=[];for(const[id,o]of Object.entries(m)){try{const x=await unpackObj(o);x.id=x.id||id;out.push(x)}catch(e){}}return out},
+ async push(x){const p=await packObj(x);await api('PUT','/'+ACT.key+'/observations/'+x.id,{u:x.updated||x.created||0,rev:x.rev||0,st:x.status||'',z:p.z,c:p.c})}
+};
 })();
 </script>
 </body></html>
