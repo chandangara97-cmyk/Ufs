@@ -507,7 +507,8 @@ body.mod #tabs{display:flex!important}body.mod #tabs>button:not(#wb_top){display
  <div class="dash-two"><div class="card"><b>Scrutiny status</b><div id="dsh_s"></div></div><div class="card"><b>Errors by JSO (top 10)</b><div id="dsh_j"></div></div></div>
  <div class="card"><b>Blocks per IV unit</b> <span class="sm" style="color:var(--mute)">(target 20–40)</span><div id="dsh_b"></div></div>
  <div class="card"><b>IV-wise readiness</b><div class="wrap"><table class="s"><thead><tr><th>IV</th><th>Blocks</th><th>Households</th><th>Errors</th><th>Warnings</th><th>No boundary</th><th>New no. applied</th><th>Status</th></tr></thead><tbody id="dsh_t"></tbody></table></div></div>
- <div class="tool-centre"><div class="tool-heading"><div><div class="eyebrow">WORKSPACE</div><h3>All scrutiny & correction tools</h3><p>Open any module directly. Your uploaded session remains available while you work.</p></div><span class="tool-count">14 MODULES</span></div><div class="tool-grid">
+ <div class="card" id="dsh_blocks" hidden><div class="bar"><h3 style="margin:0;flex:1">Blocks by IV · Ward · Block</h3><input id="dsh_q" placeholder="Search IV / ward / block / JSO" aria-label="Search blocks"><select id="dsh_f" aria-label="Filter blocks"><option value="">All blocks</option><option value="err">With errors</option><option value="warn">Warnings only</option><option value="ok">Clean</option></select></div><p class="sm" style="color:var(--mute);margin:2px 0 8px">Select a block to see every scrutiny point raised for it. Errors are listed first, then warnings.</p><div id="dsh_bl"></div><div id="dsh_det"></div></div>
+<div class="tool-centre" id="dsh_tools"><div class="tool-heading"><div><div class="eyebrow">WORKSPACE</div><h3>All scrutiny & correction tools</h3><p>Open any module directly. Your uploaded session remains available while you work.</p></div><span class="tool-count">14 MODULES</span></div><div class="tool-grid">
   <button data-tool="ov"><i>✎</i><b>Scrutiny & editor</b><small>Review blocks and correct observations</small></button><button data-tool="bn"><i>⌖</i><b>Boundary records</b><small>Inspect boundary schedules</small></button><button data-tool="bvl"><i>⇄</i><b>Boundary vs listing</b><small>Compare landmarks and listing</small></button><button data-tool="gis"><i>⌘</i><b>GIS checks</b><small>Gaps, overlaps and attributes</small></button><button data-tool="ms"><i>◉</i><b>Missing by observer</b><small>Find observer-wise gaps</small></button><button data-tool="manual-scrutiny"><i>☷</i><b>Manual scrutiny</b><small>Manual review workspace</small></button><button data-tool="ob"><i>▤</i><b>Observation register</b><small>Track observations and remarks</small></button><button data-tool="iv-numbering"><i>№</i><b>IV numbering</b><small>Manage IV numbering</small></button><button data-tool="vf"><i>✓</i><b>Pre-dispatch verify</b><small>Final checks before dispatch</small></button><button data-tool="mg"><i>⊞</i><b>Merge & totals</b><small>Consolidate records and totals</small></button><button data-tool="cv"><i>⇩</i><b>Convert & export</b><small>Prepare output files</small></button><button data-tool="uc"><i>⇄</i><b>UFS → CSV</b><small>Convert UFS portal data</small></button><button data-tool="sg"><i>▦</i><b>Schedule generator</b><small>Create scrutiny schedules</small></button><button data-tool="status-center"><i>◷</i><b>Status centre</b><small>View progress and completion</small></button>
  </div></div>
 </section>
@@ -2538,7 +2539,34 @@ const bars=(items,color)=>{const m=Math.max(1,...items.map(x=>x[1]));return item
 function data(){const t=$('#dsh_town').value,B=[...D.blocks.values()].filter(b=>!b.hq&&(!t||b.town===t));
  const ivs=new Map();B.forEach(b=>{const k=b.town+' | '+b.iv,o=ivs.get(k)||{k,town:b.town,iv:b.iv,n:0,hh:0,err:0,warn:0,nob:0,nn:0};o.n++;o.hh+=b.rows.reduce((s,r)=>s+num(r.hhd),0);o.err+=b.res.err?1:0;o.warn+=(!b.res.err&&b.res.warn)?1:0;o.nob+=b.bnd?0:1;o.nn+=window.UFS_NEWNO&&UFS_NEWNO(b.town,b.iv,b.ward,b.block)?1:0;ivs.set(k,o)});
  return{B,ivs:[...ivs.values()].sort((a,b)=>a.k.localeCompare(b.k,undefined,{numeric:true}))}}
-function refresh(){const sel=$('#dsh_town'),old=sel.value,towns=[...new Set([...D.blocks.values()].filter(b=>!b.hq).map(b=>b.town))].sort();
+function refresh(){try{refresh0()}catch(e){console.error(e)}try{blocksView()}catch(e){console.error(e)}}
+let selKey=null;const openIv=new Set(),SO={err:0,warn:1,info:2};
+const stOf=b=>b.res.err?'err':b.res.warn?'warn':'ok';
+const nat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
+function points(b){const r=b.res||{},o=[];(r.bI||[]).forEach(x=>o.push({sev:x.sev,msg:x.msg,where:'Whole block',ord:-1}));
+ (r.rI||[]).forEach((L,i)=>L.forEach(x=>{const w=b.rows[i]||{};o.push({sev:x.sev,msg:x.msg,where:'Row '+(i+1)+(w.house?' · House '+w.house:'')+(w.struct?' · '+w.struct:'')+(w.hhd!==undefined&&w.hhd!==''?' · HHd '+w.hhd:''),ord:i})}));
+ return o.sort((a,b)=>(SO[a.sev]??3)-(SO[b.sev]??3)||a.ord-b.ord)}
+function showDetail(){const box=$('#dsh_det');if(!box)return;const b=selKey&&(D.blocks.get?D.blocks.get(selKey):null)||[...D.blocks.values()].find(x=>x.key===selKey);
+ document.querySelectorAll('#dsh_bl .dsh-chip').forEach(c=>c.classList.toggle('on',c.dataset.k===selKey));
+ if(!b){box.innerHTML='';return}
+ const P=points(b),sec=[['err','❌ Errors'],['warn','⚠️ Warnings'],['info','ℹ️ For information']];
+ box.innerHTML='<div class="dsh-d" id="dsh_dd"><div class="bar"><h4 style="flex:1">IV '+E(b.iv)+' · Ward '+E(b.ward)+' · Block '+E(b.block)+' <span class="sm" style="color:var(--mute);font-weight:500">'+E(b.user)+(b.obs?' ('+E(b.obs)+')':'')+'</span></h4><button type="button" id="dsh_open">Open in editor →</button></div>'
+ +'<div class="pills">'+[['Structures',b.rows.length],['Households',b.res.tot],['Errors','<span class="err">'+b.res.err+'</span>'],['Warnings','<span class="warn">'+b.res.warn+'</span>']].map(x=>'<div class="pill"><b>'+x[1]+'</b>'+x[0]+'</div>').join('')+'</div>'
+ +(P.length?sec.map(([k,t])=>{const L=P.filter(x=>x.sev==k);return L.length?'<div class="dsh-sec"><h5>'+t+' ('+L.length+')</h5>'+L.map(x=>'<div class="dsh-pt '+k+'"><div><small>'+E(x.where)+'</small>'+E(x.msg)+'</div></div>').join('')+'</div>':''}).join(''):'<p class="ok" style="margin:10px 0 0">✅ No scrutiny points raised for this block.</p>')+'</div>';
+ $('#dsh_open').onclick=()=>{setTab('ov');openB(b.key)}}
+function blocksView(){const box=$('#dsh_bl');if(!box)return;const{B}=data();$('#dsh_blocks').hidden=!B.length;$('#dsh_tools').hidden=!!B.length;if(!B.length){box.innerHTML='';$('#dsh_det').innerHTML='';return}
+ const q=$('#dsh_q').value.trim().toLowerCase(),f=$('#dsh_f').value,multi=new Set(B.map(b=>b.town)).size>1;
+ const L=B.filter(b=>(!f||stOf(b)==f)&&(!q||('iv '+b.iv+' ward '+b.ward+' block '+b.block+' '+b.user+' '+b.obs).toLowerCase().includes(q)));
+ const G=new Map();L.forEach(b=>{const k=b.town+'|'+b.iv;if(!G.has(k))G.set(k,{town:b.town,iv:b.iv,w:new Map(),e:0,w2:0,n:0});const g=G.get(k);g.n++;g.e+=b.res.err?1:0;g.w2+=(!b.res.err&&b.res.warn)?1:0;if(!g.w.has(b.ward))g.w.set(b.ward,[]);g.w.get(b.ward).push(b)});
+ const open=!!(q||f)||G.size<=3;
+ box.innerHTML=[...G.values()].sort((a,b)=>nat(a.town,b.town)||nat(a.iv,b.iv)).map(g=>{const key=g.town+'|'+g.iv;
+  return'<details data-iv="'+E(key)+'"'+(open||openIv.has(key)?' open':'')+'><summary>IV '+E(g.iv)+(multi?' <span class="sm">('+E(g.town)+')</span>':'')+' <span class="sm">'+g.n+' blocks</span> <span class="err">❌ '+g.e+'</span> <span class="warn">⚠️ '+g.w2+'</span></summary>'
+  +[...g.w.entries()].sort((a,b)=>nat(a[0],b[0])).map(([w,bs])=>'<div class="dsh-ward"><b>Ward '+E(w)+'</b><div class="dsh-chips">'+bs.sort((a,b)=>nat(a.block,b.block)).map(b=>'<button type="button" class="dsh-chip '+stOf(b)+'" data-k="'+E(b.key)+'" title="'+E(b.user)+'">Block '+E(b.block)+(b.res.err?' <i class="err">❌ '+b.res.err+'</i>':'')+(b.res.warn?' <i class="warn">⚠️ '+b.res.warn+'</i>':'')+(!b.res.err&&!b.res.warn?' <i class="ok">✓</i>':'')+'</button>').join('')+'</div></div>').join('')+'</details>'}).join('')||'<p class="sm" style="color:var(--mute)">No blocks match.</p>';
+ showDetail()}
+{const bx=$('#dsh_bl');bx.addEventListener('click',e=>{const c=e.target.closest('.dsh-chip');if(!c)return;selKey=c.dataset.k;showDetail();const d=$('#dsh_dd');if(d)d.scrollIntoView({behavior:'smooth',block:'nearest'})});
+ bx.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.iv;if(k)e.target.open?openIv.add(k):openIv.delete(k)},true);
+ $('#dsh_q').oninput=blocksView;$('#dsh_f').onchange=blocksView}
+function refresh0(){const sel=$('#dsh_town'),old=sel.value,towns=[...new Set([...D.blocks.values()].filter(b=>!b.hq).map(b=>b.town))].sort();
  sel.innerHTML='<option value="">All towns</option>'+towns.map(x=>'<option>'+E(x)+'</option>').join('');if(towns.includes(old))sel.value=old;
  const{B,ivs}=data(),err=B.filter(b=>b.res.err).length,warn=B.filter(b=>!b.res.err&&b.res.warn).length,clean=B.length-err-warn;
  let obs=[];try{obs=JSON.parse(localStorage.getItem('ufs_scrutiny_observation_register_v1')||'[]')}catch(e){}
@@ -2558,6 +2586,23 @@ const _rf=readFiles;readFiles=async function(f){const r=await _rf(f);try{if(D.bl
 })();
 </script>
 
+<style id="ufsl-dash-blocks">
+#dsh_bl details{border:1px solid var(--line);border-radius:10px;margin:6px 0;background:#fff}
+#dsh_bl summary{cursor:pointer;padding:10px 12px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#dsh_bl summary .sm{font-weight:500;color:var(--mute)}
+.dsh-ward{display:flex;gap:8px;align-items:flex-start;padding:6px 12px;border-top:1px solid var(--line)}
+.dsh-ward>b{flex:0 0 74px;padding-top:6px;font-size:13px}
+.dsh-chips{display:flex;flex-wrap:wrap;gap:6px}
+.dsh-chip{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;font:600 13px system-ui;cursor:pointer}
+.dsh-chip.err{border-color:var(--err);background:#fdeceb}.dsh-chip.warn{border-color:var(--warn);background:#fff7e6}.dsh-chip.ok{border-color:var(--ok);background:#eefaf1}
+.dsh-chip.on{outline:3px solid #10271c}.dsh-chip i{font-style:normal;font-size:12px}
+#dsh_det{margin-top:12px}.dsh-d{border:2px solid #10271c;border-radius:12px;padding:12px;background:#fff}
+.dsh-d h4{margin:0 0 8px;font-size:16px}.dsh-sec{margin-top:12px}.dsh-sec h5{margin:0 0 6px;font-size:14px}
+.dsh-pt{display:flex;gap:8px;padding:7px 9px;border-radius:8px;margin:4px 0;border-left:4px solid var(--line);background:#f7f8fa;font-size:13px}
+.dsh-pt.err{border-left-color:var(--err);background:#fdeceb}.dsh-pt.warn{border-left-color:var(--warn);background:#fff7e6}
+.dsh-pt small{display:block;color:var(--mute);margin-bottom:2px}
+@media(max-width:600px){.dsh-ward{flex-direction:column;gap:2px}.dsh-ward>b{flex:none;padding-top:0}}
+</style>
 <style id="ufsl-safe-dashboard-polish">
 /* Responsive dashboard polish; keeps the original application modules and data logic intact. */
 #dash{padding:16px!important;background:#f5f6f2;border-radius:16px}

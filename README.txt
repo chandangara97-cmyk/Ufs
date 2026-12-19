@@ -22,6 +22,9 @@ Each tool has its own HTML page. The top navigation links every page to the othe
 - `status-centre.html`
 - `block-boundary.html`
 
+## Dashboard: IV / Ward / Block view
+Once the upload has been analysed, the dashboard lists every block grouped by IV number, then Ward number, then Block number (each block shows its error and warning counts). Click a block to see all scrutiny points raised for it, with errors first, then warnings, then information notes. Use the search box or the filter (All / With errors / Warnings only / Clean) to narrow the list, and "Open in editor" to correct the block. The module grid is hidden while data is loaded; all modules stay reachable from the tab bar and top navigation.
+
 ## Files and styles
 `UFSL-Core.html` contains the original application, embedded application scripts and embedded styles. `assets/ufsl-pages.css` provides the shared multi-page navigation and responsive page shell. All pages load the same core so the existing scrutiny logic is not forked into separate versions.
 
