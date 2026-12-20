@@ -33,3 +33,6 @@ Selecting a block (Overview row, or a block under an observer's IV on the Dashbo
 Upload .kml, .kmz, or ZIPs containing them, on the Upload page (loose, in a folder, or inside a ZIP). They are kept in this browser and restored on reload.
 A polygon is shown for a block only when its Ward, IV and Block all match exactly. They are read from, in this order: KML attributes (ExtendedData / description table: Ward, IV, Block), the Placemark name, folder names, then file path, e.g. `Ward04_IV02_Block015.kml` or a Placemark named "Ward 4 IV 2 Block 15". Leading zeros are ignored. If a KML has ward and block but no IV, it is used only when exactly one loaded block has that ward and block, and the panel says so. Otherwise the panel says no match; an unrelated polygon is never drawn.
 No base map is loaded, so the viewer works offline.
+
+### Navigation
+The detail page adds one browser-history entry. "Back" (and the browser/phone Back button, or Esc) returns to the screen you came from: the IV list popup, the Overview, or the Dashboard. Blocks clicked in the post-upload "IV units needing correction" list (popup or Overview card) open the detail page directly, and Previous/Next steps through that list.

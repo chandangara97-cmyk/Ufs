@@ -3127,15 +3127,20 @@ function autoCtx(key){const b=D.blocks.get(key),ov=$('#ov');
 function open(key,ctx){const b=D.blocks.get(key);if(!b)return;ensure();ctx=ctx||autoCtx(key);
   S.key=key;S.list=ctx.list&&ctx.list.length?ctx.list:[key];S.back=ctx.back||null;S.backLabel=ctx.backLabel||'← Back';
   try{if(!b.res)recheck(b)}catch(e){}
-  root.hidden=false;document.body.style.overflow='hidden';render();root.scrollTop=0}
-function close(){if(!root||root.hidden)return;root.hidden=true;document.body.style.overflow='';
-  try{if($('#ov')&&!$('#ov').hidden)drawOv();if($('#dash')&&!$('#dash').hidden&&window.DSH)DSH.refresh()}catch(e){}
-  const bk=S.back;S.back=null;if(bk)try{bk()}catch(e){}}
+  const was=!root.hidden;root.hidden=false;document.body.style.overflow='hidden';if(!was){try{history.pushState({bp:1},'');S.pushed=true}catch(e){S.pushed=false}}render();root.scrollTop=0}
+function hide(){root.hidden=true;document.body.style.overflow='';S.pushed=false;
+  try{if($('#ov')&&!$('#ov').hidden)drawOv();if($('#dash')&&!$('#dash').hidden&&window.DSH)DSH.refresh()}catch(e){}}
+function finish(){const bk=S.back,af=S.after;S.back=null;S.after=null;hide();const f=af||bk;if(f)try{f()}catch(e){}}
+/* Back = browser back: returns to the page the block was opened from */
+function close(){if(!root||root.hidden)return;if(S.pushed){history.back();setTimeout(()=>{if(!root.hidden)finish()},500)}else finish()}
+window.addEventListener('popstate',()=>{if(root&&!root.hidden){S.pushed=false;finish()}});
+window.addEventListener('hashchange',()=>{if(root&&!root.hidden){S.back=null;S.after=null;hide()}});
 function step(d){const i=S.list.indexOf(S.key),n=S.list[i+d];if(n){S.key=n;render();root.scrollTop=0}}
-function render(){const b=D.blocks.get(S.key);if(!b)return;const r=b.res||{err:0,warn:0,tot:0,rI:[],bI:[]},P=collect(b),i=S.list.indexOf(S.key),n=S.list.length;
+function render(){try{renderInner()}catch(err){console.error(err);const b=D.blocks.get(S.key)||{};root.innerHTML='<div class="bp-top"><button type="button" class="alt" data-a="back">'+E(S.backLabel)+'</button></div><div class="bp-wrap"><main class="bp-find"><h1>Ward '+E(b.ward)+' · IV '+E(b.iv)+' · Block '+E(b.block)+'</h1><p class="bp-flag warn">This block could not be displayed: '+E(err&&err.message||err)+'. Use “Back” and try another block, or report this message.</p></main></div>'}}
+function renderInner(){const b=D.blocks.get(S.key);if(!b)return;const r=b.res||{err:0,warn:0,tot:0,rI:[],bI:[]},P=collect(b),i=S.list.indexOf(S.key),n=S.list.length;
   const cnt=k=>P.filter(x=>x.sev===k).length,e=cnt('err'),w=cnt('warn'),inf=cnt('info');
   S.items=P;
-  const cc=cornerCard(b,r),m=matchBlock(b);
+  const cc=cornerCard(b,r);let m={hits:[],mode:'none'};try{m=matchBlock(b)}catch(e){console.error(e)}
   const head='<div class="bp-top"><button type="button" class="alt" data-a="back">'+E(S.backLabel)+'</button><span class="bp-sp"></span>'
    +'<button type="button" class="alt" data-a="prev"'+(i<=0?' disabled':'')+'>‹ Previous block</button><span class="bp-pos">'+(i<0?'–':i+1)+' of '+n+'</span><button type="button" class="alt" data-a="next"'+(i<0||i>=n-1?' disabled':'')+'>Next block ›</button>'
    +'<button type="button" data-a="edit">Edit rows in editor →</button></div>';
@@ -3152,8 +3157,8 @@ function render(){const b=D.blocks.get(S.key);if(!b)return;const r=b.res||{err:0
     const extra=id==='corner'&&cc?'<details open class="bp-cc"><summary>Corner comparison with the boundary description</summary>'+cc.outerHTML+'</details>':'';
     return'<section class="bp-sec '+(ce?'err':cw?'warn':L.length?'info':'ok')+'"><h3>'+ico+' '+E(TITLE[id])+' <span>'+(L.length?(ce?ce+' error'+(ce>1?'s':''):'')+(ce&&cw?' · ':'')+(cw?cw+' warning'+(cw>1?'s':''):'')+(!ce&&!cw?L.length+' note'+(L.length>1?'s':''):''):'No issues')+'</span></h3>'+items+extra+'</section>'}).join('');
   const bd=b.bnd,bdTxt=bd?'<details class="bp-cc"><summary>Boundary description from the schedule</summary>'+['North','East','South','West'].map((s,j)=>'<div class="bp-bl"><b>'+s+'</b> '+E(bd['NESW'[j]])+'</div>').join('')+'<div class="bp-bl"><b>Type of area</b> '+E((bd.type||[]).join('; ')||'—')+'</div></details>':'';
-  root.innerHTML=head+'<div class="bp-wrap"><main class="bp-find">'+title+big+tools+sections+bdTxt+'</main><aside class="bp-map" id="bp_map">'+mapHtml(b,m)+'</aside></div>';
-  initMap(b,m)}
+  root.innerHTML=head+'<div class="bp-wrap"><main class="bp-find">'+title+big+tools+sections+bdTxt+'</main><aside class="bp-map" id="bp_map">'+(()=>{try{return mapHtml(b,m)}catch(e){console.error(e);MV=null;return'<h2>Block KML viewer</h2><div class="bp-nomap"><b>The boundary could not be drawn.</b><p>'+E(e.message)+'</p></div>'}})()+'</aside></div>';
+  try{initMap(b,m)}catch(e){console.error(e)}}
 
 /* ================= Map panel ================= */
 let MV=null;
@@ -3223,7 +3228,7 @@ function rawPt(i){let n=0;for(const p of MV.polys){for(const r of[p.outer,...p.h
 function onClick(e){const t=e.target.closest('[data-a],[data-fix]');if(!t)return;
   if(t.dataset.fix!==undefined){const x=S.items[+t.dataset.fix],b=D.blocks.get(S.key);if(x&&x.fix&&b){try{x.fix();recheck(b)}catch(er){}render()}return}
   const a=t.dataset.a;if(a==='back')close();else if(a==='prev')step(-1);else if(a==='next')step(1);
-  else if(a==='edit'){const k=S.key;S.back=null;close();try{setTab('ov')}catch(er){}try{ORIG_OPENB(k)}catch(er){}}
+  else if(a==='edit'){const k=S.key;S.back=null;S.after=()=>{try{setTab('ov')}catch(er){}try{ORIG_OPENB(k)}catch(er){}};close()}
   else if(a==='zin')zoomAt({clientX:cxy().x,clientY:cxy().y},1.4);else if(a==='zout')zoomAt({clientX:cxy().x,clientY:cxy().y},1/1.4);
   else if(a==='fit'&&MV){MV.v={...MV.fit};draw()}
   else if(a==='gest'){const s=$('#bp_svg');if(s){s.classList.toggle('lock');t.textContent=s.classList.contains('lock')?'✋ Move map':'↕ Scroll page'}}
@@ -3246,6 +3251,11 @@ document.addEventListener('click',e=>{const c=e.target.closest('#obs_dlg [data-b
   const u=String(b0.user==null?'':b0.user),k=b0.town+'|'+b0.iv;
   if(dlg.open)dlg.close();
   open(c.dataset.bk,{list,backLabel:'← Blocks of IV '+b0.iv,back:()=>{try{window.OBSX&&OBSX.openIV(u,k)}catch(er){}}})},true);
+/* Post-upload "IV units needing correction" list (popup and overview card): open the page directly, no hash change */
+document.addEventListener('click',e=>{const c=e.target.closest('#ufsl_ivm [data-k],#ivpri [data-k]');if(!c)return;e.stopPropagation();e.preventDefault();
+  const box=c.closest('#ufsl_ivm')||c.closest('#ivpri'),inModal=!!c.closest('#ufsl_ivm'),list=[...box.querySelectorAll('[data-k]')].map(x=>x.dataset.k).filter(k=>D.blocks.has(k));
+  if(!D.blocks.has(c.dataset.k))return;const m=document.getElementById('ufsl_ivm');if(m)m.remove();
+  open(c.dataset.k,{list,backLabel:inModal?'← IV list':'← Back',back:inModal?()=>{try{window.IVP&&IVP.show()}catch(er){}}:null})},true);
 /* Files: strip KML/KMZ from the portal reader and keep them for the viewer */
 try{const _r=readFiles;readFiles=async function(files){const all=[...files],kml=all.filter(f=>/\.(kml|kmz)$/i.test(f.name)),rest=all.filter(f=>!kml.includes(f));
   if(kml.length)try{await addKml(kml)}catch(e){}
