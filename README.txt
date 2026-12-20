@@ -36,3 +36,14 @@ No base map is loaded, so the viewer works offline.
 
 ### Navigation
 The detail page adds one browser-history entry. "Back" (and the browser/phone Back button, or Esc) returns to the screen you came from: the IV list popup, the Overview, or the Dashboard. Blocks clicked in the post-upload "IV units needing correction" list (popup or Overview card) open the detail page directly, and Previous/Next steps through that list.
+
+### IV list page (new)
+After files are read, the app now opens the "IV units needing correction" list as its own page (`#tool=ivl`, entry file `iv-list.html`, nav link "IV list") instead of a pop-up. Each IV is a collapsible card; each block is one compact line (ward, block, errors, suggestions, main issue). Tap a block to open the block detail page; Back returns to this list. Sort, search, town filter and "Errors only" are at the top.
+The block detail page is compact: only checks with findings are listed, identical findings are merged with their row numbers (e.g. "× 5 · Row 3, Row 7"), and clean checks are summarised in one line.
+
+### KML is generated from your QGIS files (no KML upload needed)
+Upload the town ZIP/folder as before (Portal Data, Schedules, `Shimla QGIS` with block_boundary.shp/.dbf/.prj ...). The block polygons are read from the QGIS `block_boundary` layer (fields b = block, w = ward, iv = IV unit) and a KML boundary is generated for every block, matched by Ward + IV + Block. Tested on Shimla.zip: 463 of 463 blocks matched.
+- Block detail page: shows the generated polygon; "Download this block's KML" saves that block.
+- "Download all block KMLs (ZIP)" (block page, and "Block KMLs (ZIP)" on the IV list page) creates `All_blocks.kml` (IV > Ward > Block folders) plus `Blocks/IV_xx/WardXX_IVXX_BlockXXX.kml`, one file per block, WGS84.
+- The layer must be in WGS84 lon/lat (as in your files). A projected layer is skipped; re-save it in EPSG:4326.
+- Ready-made .kml / .kmz files are still accepted and are matched by the same rules.
