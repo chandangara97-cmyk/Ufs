@@ -503,6 +503,7 @@ body.mod #tabs{display:flex!important}body.mod #tabs>button:not(#wb_top){display
 <section id="dash" hidden>
  <div class="dash-hero"><div><div class="eyebrow">UFSL · CONTROL CENTRE</div><h2>Scrutiny Dashboard</h2><p>One place to monitor data readiness, scrutiny progress and every correction tool.</p></div><div class="dash-actions"><button type="button" id="dsh_r" class="dash-light">↻ Refresh</button><button type="button" id="dsh_x" class="dash-light">↓ Export summary</button></div></div>
  <div class="card dash-source"><div><b>Current upload session</b><small id="uf_dash_source">Files not loaded</small></div><button type="button" class="alt" id="uf_more">＋ Add / replace files</button></div>
+ <div class="card" id="dsh_obs" hidden><div class="bar"><h3 style="margin:0;flex:1">Observers · IV units</h3><span class="sm" id="obs_cnt" style="color:var(--mute)"></span><input id="obs_q" placeholder="Search ID / observer / IV" aria-label="Search observers"></div><p class="sm" style="color:var(--mute);margin:2px 0 8px">Select an IV number to see that observer's blocks, then a block to see its errors and findings.</p><div id="obs_list"></div></div>
  <div class="card"><div class="bar"><h3 style="margin:0;flex:1">Live scrutiny overview</h3><select id="dsh_town" aria-label="Town"></select></div><div id="dsh_k" class="dash-kpis"></div></div>
  <div class="dash-two"><div class="card"><b>Scrutiny status</b><div id="dsh_s"></div></div><div class="card"><b>Errors by JSO (top 10)</b><div id="dsh_j"></div></div></div>
  <div class="card"><b>Blocks per IV unit</b> <span class="sm" style="color:var(--mute)">(target 20–40)</span><div id="dsh_b"></div></div>
@@ -600,7 +601,7 @@ function check(b,o){const rI=b.rows.map(()=>[]),bI=[];const A=(i,sev,msg,fix,lbl
 b._ba=b._br=null;const seen={};let prev=null,tot=0,oos=0;const gp=new Set();
 b.rows.forEach((r,i)=>{
  if(r.house){const k=r.house.toLowerCase();if(seen[k]!=null)A(i,'warn','Duplicate house number (also row '+(seen[k]+1)+')');else seen[k]=i}
- if(!r.struct)A(i,'warn','Structure name empty');
+ if(!r.struct&&!r.owner&&!r.house)A(i,'err','Structure name, owner name and structure number are all empty');
  if(!/^\d+$/.test(r.hhd))A(i,'err','Household count must be a whole number');
  else{const n=+r.hhd;tot+=n;if(n>o.big)A(i,/hostel|quarters|flats?\b|apartments?|barrack|dormitor|ashram|orphanage|\bpg\b|hotel|lodge|mess\b/i.test(r.struct||'')?'info':'warn','Large household count ('+n+')');}
  const s=sugg(r.struct);
@@ -790,7 +791,7 @@ save(new Blob([toCsv(t)],{type:'text/csv'}),'UFSL_issues_report.csv')};
 // Observer-wise error list with suggested correction
 const SUGG=[
 [/^Duplicate house number/,'Check on ground. If it is the same structure, delete the duplicate row; if it is a different structure, correct the house number.'],
-[/^Structure name empty/,'Enter the structure name as seen on the board or as told by the owner.'],
+[/^Structure name, owner name and structure number are all empty/,'At least one of structure name, owner name or structure number must be filled. Enter whichever is available (board name, owner name or house/structure number).'],
 [/^Household count must be a whole number/,'Enter the number of households in digits only (for example 1, 2, 5). Remove text or blanks.'],
 [/^Large household count/,'Verify the count with the field. If correct (flats, hostel, quarters) record a remark; otherwise correct the number.'],
 [/^Landmark missing, name suggests/,'Set the landmark type suggested by the structure name.'],
@@ -828,7 +829,7 @@ const SUGG=[
 [/LGD .* code is blank/,'LGD codes are filled by the portal. Check the record on the portal.'],
 [/Boundary exists, no listing loaded|boundary exists, no listing loaded/,'Boundary submitted but listing is not loaded. Load the listing, or check IV, ward and block numbers on the listing.']
 ];
-const SNAME=['Duplicate house no','Structure name empty','Household count invalid','Large household count','Landmark missing','Landmark mismatch','Non-standard landmark','Invalid corner point','Time missing','Impossible date','Unusual capture hour','Time gap','Entries out of order','Corner point missing','Corner point repeated','Households out of range','Households reason recorded','Block in many files','Block boundary missing','Boundary side empty','Boundary sides not joined','Boundary end unreadable','Boundary name not in list','Auxiliary info missing','Auxiliary info extra','Type of area empty','Older boundary ignored','Ward boundary missing','IV boundary missing','Town boundary missing','No block for ward','Start point not named','Stray letter in description','Other details empty','Observer name spelling','Place in two wards or blocks','LGD code blank','Boundary without listing'];
+const SNAME=['Duplicate house no','Structure name, owner and number all empty','Household count invalid','Large household count','Landmark missing','Landmark mismatch','Non-standard landmark','Invalid corner point','Time missing','Impossible date','Unusual capture hour','Time gap','Entries out of order','Corner point missing','Corner point repeated','Households out of range','Households reason recorded','Block in many files','Block boundary missing','Boundary side empty','Boundary sides not joined','Boundary end unreadable','Boundary name not in list','Auxiliary info missing','Auxiliary info extra','Type of area empty','Older boundary ignored','Ward boundary missing','IV boundary missing','Town boundary missing','No block for ward','Start point not named','Stray letter in description','Other details empty','Observer name spelling','Place in two wards or blocks','LGD code blank','Boundary without listing'];
 SUGG.unshift([/marked excluded but is in this block/,'Remove the word "excluding" for this structure in the boundary description, or move the structure out of this block’s listing.']);SNAME.unshift('Excluded structure listed');
 const sInfo=m=>{const i=SUGG.findIndex(a=>a[0].test(m));return i<0?{n:'Other',t:'Review and correct on the portal.'}:{n:SNAME[i]||'Other',t:SUGG[i][1]}};
 const suggFor=m=>sInfo(m).t;
@@ -2068,7 +2069,7 @@ let sig='';setInterval(()=>{const s=D.blocks.size+'|'+Object.values(FL).map(a=>a
 (()=>{
 const T=[
 ['dash','Dashboard',['Totals: towns, IV units, wards, blocks, households','Clean, warning and error blocks','Errors by JSO and blocks per IV','IV-wise readiness table and CSV summary']],
-['ov','Block Scrutiny',['Duplicate house numbers','Household count format, large counts and block range','Empty structure names and missing landmarks','Missing or unreadable capture time, unusual hours and long gaps','Missing, repeated or mismatched corner points (remarks are highlighted)']],
+['ov','Block Scrutiny',['Duplicate house numbers','Household count format, large counts and block range','Rows with no structure name, owner name or structure number, and missing landmarks','Missing or unreadable capture time, unusual hours and long gaps','Missing, repeated or mismatched corner points (remarks are highlighted)']],
 ['bn','Boundary Register',['Empty North, East, South or West descriptions','Continuity from one side to the next','Unreadable end points and stray starting letters','Missing ward or IV unit boundary records','Empty type of area, and places listed in more than one ward or block']],
 ['bvl','Boundary–Listing Match',['Boundary names and landmarks not in the listing','Names found only in another block of the same JSO','Four corner points compared with the boundary text','Excluded structures that are still listed']],
 ['gis','GIS Checks',['Gaps, uncovered areas and overlaps','Empty or self-crossing polygons','Polygons outside their parent boundary','Empty, duplicate or unmatched attributes','Record numbers compared with boundary schedules']],
@@ -2603,6 +2604,87 @@ const _rf=readFiles;readFiles=async function(f){const r=await _rf(f);try{if(D.bl
 .dsh-pt small{display:block;color:var(--mute);margin-bottom:2px}
 @media(max-width:600px){.dsh-ward{flex-direction:column;gap:2px}.dsh-ward>b{flex:none;padding-top:0}}
 </style>
+<style id="ufsl-obs-drill">
+#obs_list{display:flex;flex-direction:column;gap:8px}
+.obs-row{display:grid;grid-template-columns:110px minmax(140px,230px) 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}
+.obs-row small{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.obs-id b{font-size:17px}.obs-nm span{font-weight:600;display:block}.obs-nm em{font-style:normal;font-size:12px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.obs-ivs>div{display:flex;flex-wrap:wrap;gap:6px}
+.obs-iv,.obs-bk{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:13px;cursor:pointer}
+.obs-iv i{font-style:normal;font-weight:500;font-size:12px;color:var(--mute)}.obs-t{font-weight:500;font-size:12px;color:var(--mute)}
+.obs-iv.err,.obs-bk.err{border-color:var(--err)}.obs-iv.warn,.obs-bk.warn{border-color:var(--warn)}.obs-iv.ok,.obs-bk.ok{border-color:var(--ok)}
+.obs-iv:hover,.obs-bk:hover{background:color-mix(in srgb,var(--ink) 7%,var(--card))}
+.obs-e{color:var(--err)}.obs-w{color:var(--warn)}.obs-o{color:var(--ok)}
+#obs_dlg{width:min(640px,94vw);max-height:84vh;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card);color:var(--ink)}
+#obs_dlg::backdrop{background:rgba(0,0,0,.45)}
+.obs-dh{display:flex;gap:10px;align-items:flex-start}.obs-dh>div{flex:1}.obs-dh h3{margin:0 0 2px;font-size:18px}.obs-dh p{margin:0;font-size:13px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap}
+.obs-hint{font-size:13px;color:var(--mute);margin:8px 0}
+.obs-w8{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.obs-w8>b{flex:0 0 70px;padding-top:6px;font-size:13px}.obs-w8>div{display:flex;flex-wrap:wrap;gap:6px}
+#obs_page{position:fixed;inset:0;z-index:2600;overflow:auto;background:var(--bg);color:var(--ink)}
+.obs-pgin{max-width:860px;margin:0 auto;padding:max(54px,env(safe-area-inset-top)) 16px 40px}
+.obs-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.obs-sp{flex:1}.obs-bar button:disabled{opacity:.4;cursor:default}
+.obs-pgin h2{margin:16px 0 2px;font-size:24px}.obs-pgin h2 small{font-size:14px;font-weight:500;color:var(--mute)}.obs-who{margin:0 0 10px;color:var(--mute);font-size:14px}
+.obs-pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}.obs-pills div{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;font-size:12px;color:var(--mute);background:var(--card)}.obs-pills b{display:block;font-size:20px;color:var(--ink)}
+.obs-sec h3{margin:18px 0 6px;font-size:16px}.obs-sec h3 span{color:var(--mute);font-weight:500}
+.obs-pt{padding:8px 10px;margin:5px 0;border-radius:8px;border-left:4px solid var(--line);background:var(--card);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-size:14px}
+.obs-pt.err{border-left-color:var(--err)}.obs-pt.warn{border-left-color:var(--warn)}.obs-pt.info{border-left-color:var(--info)}
+.obs-pt small{display:block;color:var(--mute);margin-bottom:2px}.obs-pt em{display:block;font-style:normal;color:var(--mute);font-size:13px;margin-top:3px}
+.obs-clean{color:var(--ok);font-weight:600;margin-top:16px}
+@media(max-width:640px){.obs-row{grid-template-columns:1fr;gap:6px}.obs-w8{flex-direction:column;gap:2px}.obs-w8>b{flex:none;padding-top:0}}
+</style>
+<script id="ufsl-obs-drill-js">
+/* Observer → IV → Block drill-down on the Dashboard */
+(()=>{const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}),SO={err:0,warn:1,info:2};
+const res=b=>b.res||{err:0,warn:0,tot:0,rI:[],bI:[]},stOf=b=>res(b).err?'err':res(b).warn?'warn':'ok';
+const uid=b=>String(b.user??''),ivk=b=>b.town+'|'+b.iv;
+const blocks=()=>{const t=($('#dsh_town')||{}).value;return[...D.blocks.values()].filter(b=>!b.hq&&(!t||b.town===t))};
+const tally=(e,w)=>(e?'<span class="obs-e">❌ '+e+'</span>':'')+(w?'<span class="obs-w">⚠️ '+w+'</span>':'')+(!e&&!w?'<span class="obs-o">✓</span>':'');
+function groups(){const m=new Map();blocks().forEach(b=>{const id=uid(b);let o=m.get(id);if(!o){o={id,names:new Set(),ivs:new Map(),n:0,e:0,w:0};m.set(id,o)}
+ if(b.obs)o.names.add(b.obs);let v=o.ivs.get(ivk(b));if(!v){v={k:ivk(b),town:b.town,iv:b.iv,bl:[],e:0,w:0};o.ivs.set(v.k,v)}
+ v.bl.push(b);o.n++;const s=stOf(b);if(s=='err'){o.e++;v.e++}else if(s=='warn'){o.w++;v.w++}});
+ return[...m.values()].sort((a,b)=>nat(a.id,b.id))}
+function draw(){const box=$('#obs_list'),card=$('#dsh_obs');if(!box||!card)return;const G=groups();card.hidden=!G.length;if(!G.length){box.innerHTML='';return}
+ const q=($('#obs_q').value||'').trim().toLowerCase(),multi=new Set(blocks().map(b=>b.town)).size>1;
+ const L=G.filter(o=>!q||(o.id+' '+[...o.names].join(' ')+' '+[...o.ivs.values()].map(v=>'iv '+v.iv).join(' ')).toLowerCase().includes(q));
+ $('#obs_cnt').textContent=L.length+' of '+G.length+' observers';
+ box.innerHTML=L.length?L.map(o=>'<div class="obs-row"><div class="obs-id"><small>ID number</small><b>'+E(o.id||'—')+'</b></div><div class="obs-nm"><small>Observer</small><span>'+E([...o.names].join(' / ')||'—')+'</span><em>'+o.n+' blocks '+tally(o.e,o.w)+'</em></div><div class="obs-ivs"><small>IV number</small><div>'
+  +[...o.ivs.values()].sort((a,b)=>nat(a.iv,b.iv)).map(v=>'<button type="button" class="obs-iv '+(v.e?'err':v.w?'warn':'ok')+'" data-u="'+E(o.id)+'" data-k="'+E(v.k)+'" title="Open the blocks of IV '+E(v.iv)+'">IV '+E(v.iv)+(multi?' <span class="obs-t">'+E(v.town)+'</span>':'')+' <i>'+v.bl.length+' blk</i> '+tally(v.e,v.w)+'</button>').join('')+'</div></div></div>').join(''):'<p class="sm" style="color:var(--mute)">No observer matches.</p>'}
+/* Dialog: blocks of one observer's IV */
+let dlg=null,cur=null,list=[];
+function ensureDlg(){if(dlg)return dlg;dlg=document.createElement('dialog');dlg.id='obs_dlg';dlg.setAttribute('aria-label','Blocks of this IV unit');
+ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();const c=e.target.closest('[data-bk]');if(c)openBlock(c.dataset.bk);if(e.target.closest('[data-x]'))dlg.close()});document.body.appendChild(dlg);return dlg}
+function openIV(u,k){const bl=blocks().filter(b=>uid(b)==u&&ivk(b)==k);if(!bl.length)return;cur={u,k};
+ list=bl.slice().sort((a,b)=>nat(a.ward,b.ward)||nat(a.block,b.block));const b0=bl[0],d=ensureDlg(),W=new Map();list.forEach(b=>{if(!W.has(b.ward))W.set(b.ward,[]);W.get(b.ward).push(b)});
+ const e=bl.filter(b=>stOf(b)=='err').length,w=bl.filter(b=>stOf(b)=='warn').length;
+ d.innerHTML='<div class="obs-dh"><div><h3>IV '+E(b0.iv)+' · '+E(b0.obs||'Observer')+'</h3><p>ID '+E(u||'—')+' · '+bl.length+' blocks '+tally(e,w)+'</p></div><button type="button" data-x aria-label="Close">✕</button></div><p class="obs-hint">Select a block to open its errors and findings.</p>'
+  +[...W.entries()].map(([wd,bs])=>'<div class="obs-w8"><b>Ward '+E(wd)+'</b><div>'+bs.map(b=>{const r=res(b);return'<button type="button" class="obs-bk '+stOf(b)+'" data-bk="'+E(b.key)+'">Block '+E(b.block)+' '+tally(r.err,r.warn)+'</button>'}).join('')+'</div></div>').join('');
+ if(!d.open)d.showModal()}
+/* Page: findings of one block */
+let pg=null,curKey=null;
+function ensurePg(){if(pg)return pg;pg=document.createElement('div');pg.id='obs_page';pg.hidden=true;pg.setAttribute('role','dialog');pg.setAttribute('aria-modal','true');
+ pg.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.a=='back')closePg(true);else if(t.dataset.a=='prev')step(-1);else if(t.dataset.a=='next')step(1);else if(t.dataset.a=='edit'){const b=D.blocks.get(curKey);closePg(false);if(b){setTab('ov');openB(b.key)}}});
+ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!pg.hidden)closePg(true)});document.body.appendChild(pg);return pg}
+function points(b){const r=res(b),o=[],hint=m=>{try{const s=sInfo(m);return s&&s.n!=='Other'?s.t:''}catch(e){return''}};
+ (r.bI||[]).forEach(x=>o.push({sev:x.sev,msg:x.msg,where:'Whole block',ord:-1,fix:hint(x.msg)}));
+ (r.rI||[]).forEach((L,i)=>L.forEach(x=>{const w=b.rows[i]||{};o.push({sev:x.sev,msg:x.msg,ord:i,fix:hint(x.msg),lbl:x.lbl,
+  where:'Row '+(i+1)+(w.house?' · House '+w.house:'')+(w.struct?' · '+w.struct:'')+(w.owner&&!w.struct?' · '+w.owner:'')+(w.hhd!==undefined&&w.hhd!==''?' · Households '+w.hhd:'')})}));
+ return o.sort((a,b)=>(SO[a.sev]??3)-(SO[b.sev]??3)||a.ord-b.ord)}
+function openBlock(key){const b=D.blocks.get(key);if(!b)return;curKey=key;const p=ensurePg(),P=points(b),r=res(b),i=list.findIndex(x=>x.key==key);
+ const sec=[['err','❌ Errors'],['warn','⚠️ Warnings'],['info','ℹ️ Other findings']],cnt=k=>P.filter(x=>x.sev==k).length;
+ p.innerHTML='<div class="obs-pgin"><div class="obs-bar"><button type="button" data-a="back">← Blocks of IV '+E(b.iv)+'</button><span class="obs-sp"></span><button type="button" data-a="prev"'+(i<=0?' disabled':'')+'>‹ Previous</button><button type="button" data-a="next"'+(i<0||i>=list.length-1?' disabled':'')+'>Next ›</button><button type="button" data-a="edit">Open in editor →</button></div>'
+  +'<h2>Block '+E(b.block)+' <small>Ward '+E(b.ward)+' · IV '+E(b.iv)+(b.town?' · '+E(b.town):'')+'</small></h2><p class="obs-who">'+E(b.obs||'Observer')+' · ID '+E(b.user||'—')+'</p>'
+  +'<div class="obs-pills">'+[['Structures',b.rows.length],['Households',r.tot??''],['Errors',cnt('err')],['Warnings',cnt('warn')],['Other',cnt('info')]].map(x=>'<div><b>'+x[1]+'</b>'+x[0]+'</div>').join('')+'</div>'
+  +(P.length?sec.map(([k,t])=>{const L=P.filter(x=>x.sev==k);return L.length?'<section class="obs-sec"><h3>'+t+' <span>('+L.length+')</span></h3>'+L.map(x=>'<div class="obs-pt '+k+'"><small>'+E(x.where)+'</small><div>'+E(x.msg)+'</div>'+(x.lbl?'<em>Suggested: '+E(x.lbl)+'</em>':'')+(x.fix?'<em>'+E(x.fix)+'</em>':'')+'</div>').join('')+'</section>':''}).join(''):'<p class="obs-clean">✅ No errors or findings for this block.</p>')+'</div>';
+ if(dlg&&dlg.open)dlg.close();p.hidden=false;p.scrollTop=0;document.body.style.overflow='hidden'}
+function step(d){const i=list.findIndex(x=>x.key==curKey),n=list[i+d];if(n)openBlock(n.key)}
+function closePg(reopen){if(!pg)return;pg.hidden=true;document.body.style.overflow='';if(reopen&&cur)openIV(cur.u,cur.k)}
+{const l=$('#obs_list');if(l)l.addEventListener('click',e=>{const c=e.target.closest('.obs-iv');if(c)openIV(c.dataset.u,c.dataset.k)});const q=$('#obs_q');if(q)q.addEventListener('input',draw);
+ const t=$('#dsh_town');if(t)t.addEventListener('change',draw);const r=$('#dsh_r');if(r)r.addEventListener('click',()=>setTimeout(draw,0))}
+if(window.DSH){const r0=DSH.refresh;DSH.refresh=function(){const v=r0.apply(this,arguments);try{draw()}catch(e){console.error(e)}return v}}
+window.OBSX={draw,openIV,openBlock};
+})();
+</script>
 <style id="ufsl-safe-dashboard-polish">
 /* Responsive dashboard polish; keeps the original application modules and data logic intact. */
 #dash{padding:16px!important;background:#f5f6f2;border-radius:16px}
