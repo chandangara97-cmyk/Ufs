@@ -47,3 +47,15 @@ Upload the town ZIP/folder as before (Portal Data, Schedules, `Shimla QGIS` with
 - "Download all block KMLs (ZIP)" (block page, and "Block KMLs (ZIP)" on the IV list page) creates `All_blocks.kml` (IV > Ward > Block folders) plus `Blocks/IV_xx/WardXX_IVXX_BlockXXX.kml`, one file per block, WGS84.
 - The layer must be in WGS84 lon/lat (as in your files). A projected layer is skipped; re-save it in EPSG:4326.
 - Ready-made .kml / .kmz files are still accepted and are matched by the same rules.
+
+
+## Navigation and blank-page repair (20 Dec 2026)
+- Unified the multipage router so IV List is activated as a first-class page and does not fall through the ordinary tab-button router.
+- Made page activation explicitly hide/show the correct workspace section, including the IV List section.
+- Added safe handling for URL hash decoding, page lifecycle events, and missing tool sections.
+- Added a visible IV List render-error panel with a retry action instead of leaving a blank screen.
+- Added a lightweight refresh check so the IV List redraws when block results are populated or restored after upload.
+- Updated the central tab switcher to hide the dynamically-created IV List section when another tool is selected.
+- Kept existing scrutiny checks, file readers, QGIS/KML matching, block detail viewer, and per-tool entry pages intact.
+
+Validation performed: all application-authored inline JavaScript blocks pass Node syntax checks (bundled third-party spreadsheet/ZIP libraries excluded); all 18 routed workspace IDs are present in the core HTML. Test with representative town data before operational use.
