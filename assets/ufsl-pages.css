@@ -1,11 +1,6 @@
-
-:root{--ufsl-forest:#10271c;--ufsl-gold:#eab34d}
+/* UFSL Singularity — shared page shell */
+:root{color-scheme:dark;--ufsl-bg:#08111d;--ufsl-panel:#0c1b2b;--ufsl-line:#26394d;--ufsl-accent:#53d9c0}
 *{box-sizing:border-box}
-.ufsl-page-nav{position:sticky;top:0;z-index:9999;background:#10271c;color:#fff;padding:9px 12px;display:flex;gap:7px;align-items:center;overflow-x:auto;white-space:nowrap;box-shadow:0 4px 16px #10271c22}
-.ufsl-page-nav strong{color:#eab34d;margin-right:8px;font-size:13px}
-.ufsl-page-nav a{color:#fff;text-decoration:none;border:1px solid #ffffff40;border-radius:7px;padding:7px 10px;font:600 12px system-ui;flex:0 0 auto}
-.ufsl-page-nav a:hover,.ufsl-page-nav a.active{background:#eab34d;color:#10271c;border-color:#eab34d}
-.ufsl-page-nav .ufsl-home{background:#fff;color:#10271c}
-.ufsl-frame{display:block;width:100%;height:100vh;border:0;background:#f7f8fa}
-html.ufsl-wrapper,body.ufsl-wrapper{margin:0;padding:0;width:100%;height:100%;overflow:hidden}
-@media(max-width:600px){.ufsl-page-nav{padding:7px}.ufsl-page-nav a{padding:7px 9px}.ufsl-page-nav strong{display:none}}
+html.ufsl-wrapper,body.ufsl-wrapper{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--ufsl-bg)}
+.ufsl-frame{display:block;width:100%;height:100vh;border:0;background:var(--ufsl-bg)}
+@media(max-width:600px){.ufsl-frame{height:100dvh}}
