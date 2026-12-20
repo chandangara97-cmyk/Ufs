@@ -2830,5 +2830,131 @@ html{background:#08111d}
 html:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(180deg,rgba(8,17,29,.52) 0%,rgba(8,17,29,.64) 55%,rgba(8,17,29,.80) 100%),url(assets/bg-wide.jpg) center/cover no-repeat,#08111d}
 body{background:transparent!important}
 @media(max-aspect-ratio:1/1),(max-width:700px){html:before{background:linear-gradient(180deg,rgba(8,17,29,.50) 0%,rgba(8,17,29,.62) 55%,rgba(8,17,29,.80) 100%),url(assets/bg-wide.jpg) 80% center/cover no-repeat,#08111d}}
+/* Keep header content clear of the fixed Logout button (it was covering the menu toggle / Portal link) */
+.vnav{padding-right:clamp(120px,12vw,140px)!important}
+@media(max-width:600px){.vnav{padding-right:104px!important;gap:6px 8px!important;flex-wrap:nowrap!important}.vnav.open{flex-wrap:wrap!important}.vnav .brand{font-size:15px!important;gap:7px;min-width:0}.vnav .brand img{width:32px!important;height:32px!important}}
 </style>
+
+<script id="ufsl-entry-popup">
+/* Entry popup (80% of screen): shown once after the town screen is passed and before any data is loaded */
+(()=>{const L=document.getElementById('landing');let shown=false;
+const css=document.createElement('style');
+css.textContent='#ufsl_ep{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:rgba(3,9,16,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:ufslEpIn .25s ease}'
++'@keyframes ufslEpIn{from{opacity:0}to{opacity:1}}'
++'#ufsl_ep .ep{position:relative;box-sizing:border-box;width:80vw;height:80vh;height:80dvh;overflow:auto;display:flex;flex-direction:column;justify-content:flex-start;gap:16px;padding:clamp(18px,3vw,44px);padding-top:clamp(52px,5vw,60px);border-radius:22px;background:linear-gradient(145deg,#132436,#0d1b2b);border:1px solid rgba(131,167,190,.3);box-shadow:0 24px 70px rgba(0,0,0,.5);color:#eaf3fb}'
++'#ufsl_ep .ep>.eb{margin-top:auto}#ufsl_ep .ep>.ac{margin-bottom:auto}'
++'#ufsl_ep h2{margin:0;font-size:clamp(22px,3.2vw,36px);line-height:1.15;color:#fff}'
++'#ufsl_ep .eb{color:#70e3ce;letter-spacing:.18em;font-size:11px;font-weight:800;text-transform:uppercase}'
++'#ufsl_ep p{margin:0;color:#b7c9d9;line-height:1.6;font-size:clamp(14px,1.6vw,17px)}'
++'#ufsl_ep .st{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}'
++'#ufsl_ep .it{display:flex;gap:14px;padding:16px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(143,174,196,.22)}'
++'#ufsl_ep .n{flex:0 0 38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#06201f;background:linear-gradient(135deg,#5be0c8,#36bda9)}'
++'#ufsl_ep .it b{display:block;font-size:clamp(15px,1.8vw,19px);color:#fff;margin-bottom:4px}'
++'#ufsl_ep .it span{color:#a9bccd;font-size:clamp(13px,1.4vw,15px);line-height:1.55}'
++'#ufsl_ep .hi{color:#8cebd9;font-size:clamp(13px,1.4vw,15px)}'
++'#ufsl_ep .ac{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}'
++'#ufsl_ep .x{position:absolute;top:12px;right:14px;width:38px;height:38px;border-radius:50%!important;padding:0!important;font-size:20px;line-height:1;background:rgba(255,255,255,.06)!important;color:#c7d6e4!important;border:1px solid rgba(143,174,196,.3)!important;box-shadow:none!important}';
+document.head.appendChild(css);
+function hasData(){try{return D.blocks.size>0}catch(e){return false}}
+function close(){const e=document.getElementById('ufsl_ep');if(e)e.remove();document.removeEventListener('keydown',key);
+ const i=document.getElementById('intake');if(i&&i.scrollIntoView)try{i.scrollIntoView({block:'start'})}catch(x){}}
+function key(ev){if(ev.key==='Escape')close()}
+function show(){if(document.getElementById('ufsl_ep'))return;
+ const w=document.createElement('div');w.id='ufsl_ep';
+ w.innerHTML='<div class="ep" role="dialog" aria-modal="true" aria-labelledby="ufsl_ep_t"><button type="button" class="x" aria-label="Close">×</button>'
+ +'<div class="eb">UFSL · Before you start</div>'
+ +'<h2 id="ufsl_ep_t">Upload your portal data and QGIS files so scrutiny can be done</h2>'
+ +'<p>The scrutiny checks run only on the files you load here. Please upload both sets below.</p>'
+ +'<div class="st">'
+ +'<div class="it"><div class="n">1</div><div><b>Portal data files</b><span>Listing, Block boundary, Ward boundary, IV unit boundary and Town boundary files downloaded from the UFS portal (CSV or Excel).</span></div></div>'
+ +'<div class="it"><div class="n">2</div><div><b>QGIS files</b><span>The QGIS project folder with its shapefiles and other GIS components for the same town.</span></div></div>'
+ +'</div>'
+ +'<p>Choose the complete folder, one or more ZIP files, or individual files. Everything is processed in your browser and your data never leaves this device.</p>'
+ +'<p class="hi">स्क्रूटनी के लिए कृपया पोर्टल डेटा फ़ाइलें और QGIS फ़ाइलें अपलोड करें।</p>'
+ +'<div class="ac"><button type="button" class="go">Got it, upload files</button></div></div>';
+ w.addEventListener('click',e=>{if(e.target===w||e.target.closest('.x')||e.target.closest('.go'))close()});
+ document.body.appendChild(w);document.addEventListener('keydown',key);
+ const g=w.querySelector('.go');if(g)try{g.focus({preventScroll:true})}catch(e){}const ep=w.querySelector('.ep');if(ep)ep.scrollTop=0}
+function check(){if(shown)return;if(L&&L.style.display!=='none')return;if(hasData())return;shown=true;show()}
+if(L)new MutationObserver(check).observe(L,{attributes:true,attributeFilter:['style']});
+})();
+</script>
+
+<script id="ufsl-iv-priority">
+/* IV units needing correction, ranked by errors then suggestions (suggestions = warnings from block scrutiny) */
+(()=>{
+const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+let mode='err';
+const css=document.createElement('style');
+css.textContent='.ivp .sum{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.ivp .sum span{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(143,174,196,.25);font-size:13px;color:#cfdeea}.ivp .sum b{color:#fff}'
++'.ivp .tg2{display:inline-flex;gap:0;border:1px solid rgba(143,174,196,.3);border-radius:999px;overflow:hidden;margin:2px 0 8px}.ivp .tg2 button{border-radius:0!important;box-shadow:none!important;transform:none!important;background:transparent!important;color:#c7d6e4!important;border:0!important;padding:7px 14px!important;font-size:12px!important}.ivp .tg2 button.on{background:linear-gradient(135deg,#5be0c8,#36bda9)!important;color:#06201f!important}'
++'.ivp .lst{display:flex;flex-direction:column;gap:10px}.ivp .row{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(143,174,196,.2)}'
++'.ivp .hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}.ivp .rk{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#06201f;background:linear-gradient(135deg,#5be0c8,#36bda9)}'
++'.ivp .nm{font-weight:750;font-size:16px;color:#fff}.ivp .tw{font-size:12px;color:#9db1c4}.ivp .bd{margin-left:auto;display:flex;gap:6px}.ivp .e{color:#ff9aa5;font-weight:700}.ivp .w{color:#ffd37a;font-weight:700}'
++'.ivp .pl{padding:4px 10px;border-radius:999px;font-size:12px;background:rgba(0,0,0,.25);border:1px solid rgba(143,174,196,.22);white-space:nowrap}'
++'.ivp .ch{display:flex;flex-wrap:wrap;gap:7px}.ivp .ch button{border-radius:10px!important;padding:6px 10px!important;font-size:12px!important;background:rgba(255,255,255,.05)!important;color:#dbe7f1!important;border:1px solid rgba(143,174,196,.3)!important;box-shadow:none!important;font-weight:650!important}.ivp .ch button:hover{border-color:#5bdcc5!important;background:rgba(83,217,192,.12)!important}'
++'#ufsl_ivm{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:rgba(3,9,16,.74);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:10px;box-sizing:border-box}'
++'#ufsl_ivm .bx{position:relative;box-sizing:border-box;width:min(96vw,1000px);max-height:90vh;max-height:90dvh;overflow:auto;padding:clamp(16px,2.6vw,32px);padding-top:clamp(46px,4vw,54px);border-radius:22px;background:linear-gradient(145deg,#132436,#0d1b2b);border:1px solid rgba(131,167,190,.3);box-shadow:0 24px 70px rgba(0,0,0,.5);color:#eaf3fb}'
++'#ufsl_ivm h2{margin:0 0 4px;font-size:clamp(20px,2.6vw,30px);color:#fff}#ufsl_ivm .eb{color:#70e3ce;letter-spacing:.18em;font-size:11px;font-weight:800;text-transform:uppercase;margin-bottom:6px}'
++'#ufsl_ivm .xx{position:absolute;top:10px;right:12px;width:36px;height:36px;border-radius:50%!important;padding:0!important;font-size:20px;line-height:1;background:rgba(255,255,255,.06)!important;color:#c7d6e4!important;border:1px solid rgba(143,174,196,.3)!important;box-shadow:none!important}'
++'#ufsl_ivm .ac{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.ivp .ok{padding:16px;border-radius:14px;background:rgba(83,217,192,.1);border:1px solid rgba(83,217,192,.35);color:#9af0de}';
+document.head.appendChild(css);
+
+function rank(){
+ const m=new Map(),towns=new Set();
+ D.blocks.forEach(b=>{const r=b.res;if(!r)return;const e=+r.err||0,w=+r.warn||0;towns.add(String(b.town||''));
+  if(!e&&!w)return;const k=String(b.town||'')+'\u0001'+String(b.iv||'');
+  let o=m.get(k);if(!o){o={town:String(b.town||''),iv:String(b.iv||''),err:0,warn:0,blocks:[]};m.set(k,o)}
+  o.err+=e;o.warn+=w;o.blocks.push({key:b.key,ward:b.ward,block:b.block,err:e,warn:w})});
+ const L=[...m.values()];
+ L.forEach(o=>o.blocks.sort((a,b)=>b.err-a.err||b.warn-a.warn||String(a.ward).localeCompare(String(b.ward),undefined,{numeric:true})||String(a.block).localeCompare(String(b.block),undefined,{numeric:true})));
+ const cmp=mode=='tot'?(a,b)=>(b.err+b.warn)-(a.err+a.warn)||b.err-a.err:(a,b)=>b.err-a.err||b.warn-a.warn;
+ L.sort((a,b)=>cmp(a,b)||String(a.iv).localeCompare(String(b.iv),undefined,{numeric:true}));
+ return{list:L,multiTown:towns.size>1,total:D.blocks.size};
+}
+function html(){
+ const R=rank(),L=R.list,te=L.reduce((a,o)=>a+o.err,0),tw=L.reduce((a,o)=>a+o.warn,0),nb=L.reduce((a,o)=>a+o.blocks.length,0);
+ if(!L.length)return'<div class="ok">✔ No IV unit needs correction. All '+R.total+' block(s) are clean.</div>';
+ return'<div class="sum"><span><b>'+L.length+'</b> IV unit(s) need correction</span><span><b>'+nb+'</b> of '+R.total+' blocks</span><span class="e"><b>'+te+'</b> errors</span><span class="w"><b>'+tw+'</b> suggestions</span></div>'
+ +'<div class="tg2" role="group" aria-label="Sort order"><button type="button" data-m="err" class="'+(mode=='err'?'on':'')+'">Errors first</button><button type="button" data-m="tot" class="'+(mode=='tot'?'on':'')+'">Errors + suggestions</button></div>'
+ +'<div class="lst">'+L.map((o,i)=>'<div class="row"><div class="hd"><div class="rk">'+(i+1)+'</div><div><div class="nm">IV '+esc(o.iv||'(blank)')+'</div>'+(R.multiTown&&o.town?'<div class="tw">'+esc(o.town)+'</div>':'')+'</div>'
+  +'<div class="bd"><span class="pl e">'+o.err+' errors</span><span class="pl w">'+o.warn+' suggestions</span></div></div>'
+  +'<div class="ch">'+o.blocks.map(b=>'<button type="button" data-k="'+esc(b.key)+'" title="Open this block. Ward '+esc(b.ward)+', Block '+esc(b.block)+'">W'+esc(b.ward)+' · B'+esc(b.block)+' <span class="e">'+b.err+'E</span> <span class="w">'+b.warn+'S</span></button>').join('')+'</div></div>').join('')+'</div>'
+ +'<p style="color:#8fa5b8;font-size:12px;margin:10px 0 0">W = ward, B = block number, E = errors, S = suggestions (warnings from block scrutiny). Tap a block to open it.</p>';
+}
+function goBlock(k){
+ const open=()=>{try{openB(k)}catch(e){}};
+ if(location.hash==='#tool=ov')open();else{location.hash='#tool=ov';setTimeout(open,220)}
+}
+function wire(root){
+ root.addEventListener('click',e=>{
+  const mb=e.target.closest('[data-m]');if(mb){mode=mb.dataset.m;refreshAll();return}
+  const kb=e.target.closest('[data-k]');if(kb){closeM();goBlock(kb.dataset.k)}});
+}
+let card=null;
+function renderCard(){
+ const ov=document.getElementById('ov');if(!ov)return;
+ if(!card){card=document.createElement('div');card.className='card ivp';card.id='ivpri';wire(card);ov.insertBefore(card,ov.firstChild)}
+ if(!D.blocks.size){card.style.display='none';return}card.style.display='';
+ card.innerHTML='<h2 style="margin:0">IV units needing correction</h2>'+html();
+}
+function closeM(){const m=document.getElementById('ufsl_ivm');if(m)m.remove();document.removeEventListener('keydown',kd)}
+function kd(e){if(e.key==='Escape')closeM()}
+function renderM(){const b=document.querySelector('#ufsl_ivm .ivp');if(b)b.innerHTML=html()}
+function refreshAll(){renderM();renderCard()}
+function showM(){
+ if(!D.blocks.size)return;closeM();
+ const ep=document.getElementById('ufsl_ep');if(ep)ep.remove();
+ const w=document.createElement('div');w.id='ufsl_ivm';
+ w.innerHTML='<div class="bx" role="dialog" aria-modal="true" aria-labelledby="ufsl_ivm_t"><button type="button" class="xx" aria-label="Close">×</button><div class="eb">Analysis complete</div><h2 id="ufsl_ivm_t">IV units needing correction</h2><div class="ivp"></div><div class="ac"><button type="button" class="go">Open block scrutiny</button><button type="button" class="alt cl">Close</button></div></div>';
+ w.addEventListener('click',e=>{if(e.target===w||e.target.closest('.xx')||e.target.closest('.cl'))return closeM();
+  if(e.target.closest('.go')){closeM();location.hash='#tool=ov';return}});
+ wire(w.querySelector('.ivp'));
+ document.body.appendChild(w);document.addEventListener('keydown',kd);renderM();
+}
+window.IVP={show:showM,render:renderCard,rank};
+try{const _d=drawOv;drawOv=function(){const r=_d.apply(this,arguments);try{renderCard()}catch(e){}return r}}catch(e){}
+try{const _r=readFiles;readFiles=async function(){const r=await _r.apply(this,arguments);try{if(D.blocks.size){renderCard();setTimeout(showM,400)}}catch(e){}return r}}catch(e){}
+})();
+</script>
 </body></html>
