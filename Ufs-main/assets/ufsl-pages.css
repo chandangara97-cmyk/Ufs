@@ -1,0 +1,11 @@
+/* UFSL Singularity — shared page shell */
+:root{color-scheme:dark;--ufsl-bg:#08111d;--ufsl-panel:#0c1b2b;--ufsl-line:#26394d;--ufsl-accent:#53d9c0}
+*{box-sizing:border-box}
+html.ufsl-wrapper,body.ufsl-wrapper{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--ufsl-bg)}
+.ufsl-frame{display:block;width:100%;height:100vh;border:0;background:var(--ufsl-bg)}
+@media(max-width:600px){.ufsl-frame{height:100dvh}}
+
+/* Mobile viewport and embedded-tool safety */
+html.ufsl-wrapper,body.ufsl-wrapper{min-height:100%;overscroll-behavior-y:contain}
+.ufsl-frame{height:100vh;height:100dvh;min-height:100%;width:100%;max-width:100%;display:block}
+@media(max-width:760px){html.ufsl-wrapper,body.ufsl-wrapper{width:100%;max-width:100%;overflow:hidden}.ufsl-frame{height:100dvh;min-height:100dvh;width:100vw;max-width:100vw;border:0;touch-action:pan-y}}
