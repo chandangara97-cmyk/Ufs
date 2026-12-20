@@ -1,32 +1,23 @@
-# UFSL Scrutiny Pro — Multi-page package
+# UFSL Scrutiny Pro — Singularity Edition
 
-## Start here
-Open `index.html` in Chrome. Upload the portal listing, boundary schedules and QGIS project files (or ZIP archives). After the upload workflow completes, the application opens the dashboard.
+## Start
+Open `index.html` in Chrome or Edge.
 
-## Separate pages
-Each tool has its own HTML page. The top navigation links every page to the others:
-- `dashboard.html`
-- `block-scrutiny.html`
-- `boundary-register.html`
-- `boundary-listing.html`
-- `gis-checks.html`
-- `jso-coverage.html`
-- `merge-totals.html`
-- `verification.html`
-- `convert-export.html`
-- `ufs-to-csv.html`
-- `schedule-generator.html`
-- `manual-observations.html`
-- `observation-register.html`
-- `iv-numbering.html`
-- `status-centre.html`
-- `block-boundary.html`
+## Included
+- Shared application engine: `UFSL-Core.html`.
+- Separate entry pages for each scrutiny tool.
+- Shared responsive wrapper styling in `assets/ufsl-pages.css`.
+- A unified dark, high-contrast Singularity visual system embedded in the core.
+- Existing scrutiny scripts, upload workflows, and tool routing retained.
 
-## Dashboard: IV / Ward / Block view
-Once the upload has been analysed, the dashboard lists every block grouped by IV number, then Ward number, then Block number (each block shows its error and warning counts). Click a block to see all scrutiny points raised for it, with errors first, then warnings, then information notes. Use the search box or the filter (All / With errors / Warnings only / Clean) to narrow the list, and "Open in editor" to correct the block. The module grid is hidden while data is loaded; all modules stay reachable from the tab bar and top navigation.
+## Tool pages
+`index.html` (Upload), `dashboard.html`, `block-scrutiny.html`, `boundary-register.html`, `boundary-listing.html`, `gis-checks.html`, `jso-coverage.html`, `merge-totals.html`, `verification.html`, `convert-export.html`, `ufs-to-csv.html`, `schedule-generator.html`, `manual-observations.html`, `observation-register.html`, `iv-numbering.html`, `status-centre.html`, and `block-boundary.html`.
 
-## Files and styles
-`UFSL-Core.html` contains the original application, embedded application scripts and embedded styles. `assets/ufsl-pages.css` provides the shared multi-page navigation and responsive page shell. All pages load the same core so the existing scrutiny logic is not forked into separate versions.
+## Architecture
+Each page opens the same `UFSL-Core.html` with a tool-specific URL hash. This keeps processing logic centralised. Keep `UFSL-Core.html` and the `assets` folder beside all entry pages.
 
-## Important
-Keep `UFSL-Core.html` and the `assets` folder beside the page HTML files. Do not move or rename files individually. The app runs locally in the browser; use Chrome for folder and ZIP upload support.
+## Uploads
+The intake screen retains folder upload, ZIP upload, and individual-file upload workflows. Files are processed locally by the browser according to the existing application workflow.
+
+## Change scope
+This package is a visual and presentation refresh. It intentionally does not rewrite scrutiny algorithms or data-processing routines. Validate operational workflows with representative copies of your data before using the package for official work.
