@@ -21,3 +21,15 @@ The intake screen retains folder upload, ZIP upload, and individual-file upload 
 
 ## Change scope
 This package is a visual and presentation refresh. It intentionally does not rewrite scrutiny algorithms or data-processing routines. Validate operational workflows with representative copies of your data before using the package for official work.
+
+## Block-wise Scrutiny Detail Page (new)
+Selecting a block (Overview row, or a block under an observer's IV on the Dashboard) now opens a dedicated full-screen page instead of the in-dashboard block view.
+- Header: Ward · IV · Block, town, observer, ID; large Errors / Warnings / Information counts plus Structures, Households, Corners.
+- Every existing check, grouped: Boundary verification, Corner-point verification (with the 4-corner comparison), Household checks, Structure and owner checks, Landmark checks, Capture-time checks, Duplicate and missing records, other findings. Findings come straight from the existing engine (check / checkCards); no rule was rewritten. Suggested one-click fixes still work.
+- Previous / Next block buttons (and the left/right arrow keys) follow the list you came from. Esc or Back returns to it. "Edit rows in editor" opens the original editor.
+- Block KML viewer: a persistent side panel on desktop; on a phone it sits below the findings. Zoom, pan, pinch, hover/tap a corner point for coordinates, scale bar, area and perimeter, download that block's KML.
+
+### KML upload and matching
+Upload .kml, .kmz, or ZIPs containing them, on the Upload page (loose, in a folder, or inside a ZIP). They are kept in this browser and restored on reload.
+A polygon is shown for a block only when its Ward, IV and Block all match exactly. They are read from, in this order: KML attributes (ExtendedData / description table: Ward, IV, Block), the Placemark name, folder names, then file path, e.g. `Ward04_IV02_Block015.kml` or a Placemark named "Ward 4 IV 2 Block 15". Leading zeros are ignored. If a KML has ward and block but no IV, it is used only when exactly one loaded block has that ward and block, and the panel says so. Otherwise the panel says no match; an unrelated polygon is never drawn.
+No base map is loaded, so the viewer works offline.

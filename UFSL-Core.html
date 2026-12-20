@@ -2711,15 +2711,16 @@ window.OBSX={draw,openIV,openBlock};
  $('uf_file_rows').innerHTML=files.length?files.map(x=>fileRow(x.name,typeOf(x.name),x.result||'Found')).join(''):'<tr><td colspan="3">No files scanned yet.</td></tr>';
  }
  function classify(files){const c={portal:0,boundary:0,shp:0,dbf:0,qgis:0,support:0};files.forEach(f=>{const e=ext(f.name),n=f.name.toLowerCase();if(['csv','xls','xlsx','html','htm'].includes(e)){c.portal++;if(/bound|boundary|nesw|schedule/.test(n))c.boundary++}if(e==='shp')c.shp++;if(e==='dbf')c.dbf++;if(['qgs','qgz'].includes(e))c.qgis++;if(['shx','prj','cpg'].includes(e))c.support++});return c}
- async function handle(inputFiles){if(busy)return;busy=true;$('uf_progress').hidden=false;$('uf_progress_text').textContent='Scanning folders, ZIP archives and file types…';let all=[],gis=[],portal=[],qgis=[];const add=(f,path)=>{try{const named=new File([f],path||f.name,{type:f.type||'application/octet-stream',lastModified:f.lastModified});all.push(named);const e=ext(named.name);if(['shp','dbf','shx','prj','cpg'].includes(e))gis.push(named);else if(['csv','xls','xlsx','html','htm'].includes(e))portal.push(named);else if(['qgs','qgz'].includes(e))qgis.push(named)}catch(e){all.push(f)}};
- try{for(const f of inputFiles){if(/\.zip$/i.test(f.name)&&window.JSZip){const z=await JSZip.loadAsync(await f.arrayBuffer());for(const k of Object.keys(z.files)){const ent=z.files[k];if(ent.dir)continue;const e=ext(k);if(!['csv','xls','xlsx','html','htm','shp','dbf','shx','prj','cpg','qgs','qgz'].includes(e))continue;const blob=await ent.async('uint8array');add(new File([blob],k.split('/').pop()),k)} }else{const path=f.webkitRelativePath||f.name;add(f,path)}}
+ async function handle(inputFiles){if(busy)return;busy=true;$('uf_progress').hidden=false;$('uf_progress_text').textContent='Scanning folders, ZIP archives and file types…';let all=[],gis=[],portal=[],qgis=[],kml=[];const add=(f,path)=>{try{const named=new File([f],path||f.name,{type:f.type||'application/octet-stream',lastModified:f.lastModified});all.push(named);const e=ext(named.name);if(['shp','dbf','shx','prj','cpg'].includes(e))gis.push(named);else if(['csv','xls','xlsx','html','htm'].includes(e))portal.push(named);else if(['qgs','qgz'].includes(e))qgis.push(named);else if(['kml','kmz'].includes(e))kml.push(named)}catch(e){all.push(f)}};
+ try{for(const f of inputFiles){if(/\.zip$/i.test(f.name)&&window.JSZip){const z=await JSZip.loadAsync(await f.arrayBuffer());for(const k of Object.keys(z.files)){const ent=z.files[k];if(ent.dir)continue;const e=ext(k);if(!['csv','xls','xlsx','html','htm','shp','dbf','shx','prj','cpg','qgs','qgz','kml','kmz'].includes(e))continue;const blob=await ent.async('uint8array');add(new File([blob],k.split('/').pop()),k)} }else{const path=f.webkitRelativePath||f.name;add(f,path)}}
  lastFiles=all;const counts=classify(all);paint(all,[],counts);$('uf_progress_text').textContent=`Found ${all.length} relevant files. Loading portal data and GIS layers…`;
- if(!portal.length&&!gis.some(f=>ext(f.name)==='shp')){throw new Error('No supported portal data or GIS shapefile components were found. Upload CSV/Excel/HTML portal data or a ZIP/folder containing .shp and .dbf files.')}
+ if(!portal.length&&!kml.length&&!gis.some(f=>ext(f.name)==='shp')){throw new Error('No supported portal data or GIS shapefile components were found. Upload CSV/Excel/HTML portal data or a ZIP/folder containing .shp and .dbf files.')}
  if(portal.length){await readFiles(portal)}
  if(gis.length){if(window.GIS&&GIS.add){await GIS.add(gis.filter(f=>['shp','dbf','prj'].includes(ext(f.name))))}}
+ if(kml.length&&window.KMLB){$('uf_progress_text').textContent='Reading KML block boundaries…';await KMLB.add(kml)}
  const miss=[];if(!counts.portal)miss.push('Portal listing / data files');if(!counts.boundary)miss.push('Boundary schedule file (filename should include boundary / schedule)');if(!counts.shp||!counts.dbf)miss.push('Complete GIS shapefile pairs (.shp + .dbf)');if(!counts.qgis)miss.push('QGIS project (.qgs / .qgz)');
  const resultRows=all.map(f=>({name:f.name,result:'Found'}));if(counts.shp!==counts.dbf)resultRows.push({name:'GIS shapefile pairing',result:'Missing .'+(counts.shp>counts.dbf?'dbf':'shp')+' counterpart for one or more layers'});
- paint(resultRows,miss,counts);$('uf_dash_source').textContent=`${all.length} files scanned · ${portal.length} portal files · ${gis.length} GIS components · ${qgis.length} QGIS projects`;
+ paint(resultRows,miss,counts);$('uf_dash_source').textContent=`${all.length} files scanned · ${portal.length} portal files · ${gis.length} GIS components · ${qgis.length} QGIS projects`;try{window.KMLB&&KMLB.summary()}catch(e){}
  document.body.classList.add('mod');$('intake').hidden=true;$('dash').hidden=false;$('tabs').hidden=false;$('wb').style.display='none';setTab('dash');window.scrollTo({top:0,behavior:'smooth'});
  }catch(e){$('uf_progress_text').textContent=e.message;paint(all,[],classify(all));}finally{busy=false;if(!$('uf_progress_text').textContent.startsWith('No supported'))$('uf_progress').hidden=true;}}
  ['uf_folder','uf_zip','uf_files'].forEach(id=>$(id).addEventListener('change',e=>{if(e.target.files?.length)handle([...e.target.files]);e.target.value=''}));
@@ -2955,6 +2956,303 @@ function showM(){
 window.IVP={show:showM,render:renderCard,rank};
 try{const _d=drawOv;drawOv=function(){const r=_d.apply(this,arguments);try{renderCard()}catch(e){}return r}}catch(e){}
 try{const _r=readFiles;readFiles=async function(){const r=await _r.apply(this,arguments);try{if(D.blocks.size){renderCard();setTimeout(showM,400)}}catch(e){}return r}}catch(e){}
+})();
+</script>
+<style id="ufsl-block-page-css">
+/* ===== Block-wise Scrutiny Detail Page ===== */
+#bp{position:fixed;inset:0;z-index:100000;background:var(--bg);color:var(--ink);overflow:auto;-webkit-overflow-scrolling:touch}
+#bp[hidden]{display:none}
+#bp .bp-top{position:sticky;top:0;z-index:20;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+#bp .bp-sp{flex:1}#bp .bp-pos{color:var(--mute);font-size:13px;min-width:56px;text-align:center}
+#bp button:disabled{opacity:.4;cursor:default}
+#bp .bp-wrap{max-width:1560px;margin:0 auto;padding:18px 16px 40px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(360px,.9fr);gap:20px;align-items:start}
+#bp .bp-eyebrow{font-size:11px;letter-spacing:2px;font-weight:800;color:var(--warn)}
+#bp h1{margin:4px 0 2px;font-size:clamp(24px,4vw,34px);line-height:1.15}
+#bp .bp-meta{margin:0 0 14px;color:var(--mute)}
+#bp .bp-big{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+#bp .bp-n{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 8px;text-align:center;font-size:12px;color:var(--mute)}
+#bp .bp-n b{display:block;font-size:30px;line-height:1.1;color:var(--ink)}
+#bp .bp-n.err b{color:var(--err)}#bp .bp-n.warn b{color:var(--warn)}#bp .bp-n.info b{color:var(--info)}
+#bp .bp-verdict{margin:10px 0 4px;font-weight:700}#bp .bp-verdict.err{color:var(--err)}#bp .bp-verdict.warn{color:var(--warn)}#bp .bp-verdict.ok{color:var(--ok)}
+#bp .bp-tg{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px;color:var(--mute)}#bp .bp-tg input{width:auto}
+#bp .bp-sec{border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;background:var(--card);padding:6px 12px 10px;margin:10px 0}
+#bp .bp-sec.err{border-left-color:var(--err)}#bp .bp-sec.warn{border-left-color:var(--warn)}#bp .bp-sec.info{border-left-color:var(--info)}#bp .bp-sec.ok{border-left-color:var(--ok)}
+#bp .bp-sec h3{margin:6px 0;font-size:16px}#bp .bp-sec h3 span{font-weight:500;font-size:13px;color:var(--mute);margin-left:6px}
+#bp .bp-sec.ok h3{margin:4px 0}
+#bp .bp-pt{padding:7px 10px;margin:6px 0;border-radius:8px;border:1px solid var(--line);border-left:4px solid var(--line);font-size:14px;display:grid;gap:3px}
+#bp .bp-pt.err{border-left-color:var(--err)}#bp .bp-pt.warn{border-left-color:var(--warn)}#bp .bp-pt.info{border-left-color:var(--info)}
+#bp .bp-pt small{color:var(--mute)}#bp .bp-pt button{justify-self:start;font-size:12px;padding:3px 9px}
+#bp .bp-cc{margin:8px 0}#bp .bp-cc summary{cursor:pointer;font-weight:600;font-size:14px;margin:4px 0}
+#bp .bp-bl{font-size:14px;margin:3px 0}
+#bp .bp-map{position:sticky;top:64px;max-height:calc(100vh - 78px);overflow:auto;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px}
+#bp .bp-map h2{margin:0 0 8px;font-size:18px}
+#bp .bp-mapbox{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:color-mix(in srgb,var(--bg) 70%,var(--card))}
+#bp #bp_svg{display:block;width:100%;height:min(52vh,520px);min-height:280px;cursor:grab;touch-action:none;user-select:none}
+#bp #bp_svg.lock{touch-action:pan-y}
+#bp .bp-poly{fill:color-mix(in srgb,var(--ok) 22%,transparent);stroke:var(--ok);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+#bp .bp-v{fill:var(--card);stroke:var(--ok);stroke-width:1.5;vector-effect:non-scaling-stroke}#bp .bp-v.sel{fill:var(--warn);stroke:var(--warn)}
+#bp .bp-g{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.55}
+#bp .bp-mc{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:4px}#bp .bp-mc button{padding:4px 10px;min-width:36px}#bp .bp-mc .bp-touch{font-size:11px}
+#bp .bp-scale{position:absolute;left:10px;bottom:8px;font-size:11px;color:var(--mute);display:flex;flex-direction:column;gap:2px;pointer-events:none}#bp .bp-scale i{display:block;height:5px;border:2px solid var(--mute);border-top:0}
+#bp .bp-n-arrow{position:absolute;right:10px;top:8px;font-size:11px;font-weight:800;text-align:center;color:var(--mute);pointer-events:none;line-height:1.1}
+#bp .bp-read{margin:8px 0;font-size:13px;min-height:20px}
+#bp .bp-facts{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin:6px 0}#bp .bp-facts dt{color:var(--mute)}#bp .bp-facts dd{margin:0;overflow-wrap:anywhere}
+#bp .bp-mact{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}#bp .bp-link{font-size:13px}
+#bp .bp-sm{font-size:12px;color:var(--mute);margin:6px 0 0}
+#bp .bp-flag{margin:6px 0;padding:6px 10px;border-radius:8px;border-left:4px solid var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent);font-size:13px}
+#bp .bp-nomap{border:1px dashed var(--line);border-radius:10px;padding:14px;font-size:14px}#bp .bp-nomap p{margin:6px 0 0;color:var(--mute)}
+@media(max-width:900px){#bp .bp-wrap{grid-template-columns:1fr;gap:14px}#bp .bp-map{position:static;max-height:none;overflow:visible}#bp #bp_svg{height:60vh}#bp .bp-top{padding:8px 10px}}
+</style>
+<script id="ufsl-block-page-js">
+/* ===== Block-wise Scrutiny Detail Page + KML boundary viewer =====
+   Reuses the existing engine: D.blocks, check()/recheck(), checkCards(), BL.analyze().
+   No scrutiny rule is duplicated here; findings are read from b.res (bI = block-level, rI = row-level). */
+(()=>{
+const $=s=>document.querySelector(s);
+const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
+const NV=v=>{v=String(v==null?'':v).trim().toLowerCase();return /^\d+(\.0+)?$/.test(v)?String(+v):v};
+const NT=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+const SEV={err:0,warn:1,info:2};
+
+/* ================= KML store ================= */
+const KM={items:[],files:[]};
+const DBN='ufsl-kml-boundaries';
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function persist(){try{const d=await idb();await new Promise((ok,no)=>{const t=d.transaction('s','readwrite');t.objectStore('s').put({items:KM.items,files:KM.files},'all');t.oncomplete=ok;t.onerror=()=>no(t.error)});d.close()}catch(e){}}
+async function restore(){try{const d=await idb();const v=await new Promise((ok,no)=>{const q=d.transaction('s').objectStore('s').get('all');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});d.close();if(v&&Array.isArray(v.items)&&!KM.items.length){KM.items=v.items;KM.files=v.files||[]}}catch(e){}}
+const kids=(el,n)=>[...el.children].filter(c=>c.localName===n);
+const kid=(el,n)=>kids(el,n)[0];
+const txt=el=>el?String(el.textContent||'').trim():'';
+function coords(el){if(!el)return[];return txt(el).split(/\s+/).map(s=>s.split(',').map(Number)).filter(a=>a.length>=2&&isFinite(a[0])&&isFinite(a[1])).map(a=>[a[0],a[1]])}
+function ringOf(boundary){const lr=boundary&&kid(boundary,'LinearRing');return lr?coords(kid(lr,'coordinates')):[]}
+function descAttrs(desc,A){if(!desc)return;try{const d=new DOMParser().parseFromString(desc,'text/html');
+  d.querySelectorAll('tr').forEach(tr=>{const c=[...tr.children];if(c.length>=2){const k=c[0].textContent.trim();if(k&&!(k in A))A[k]=c[1].textContent.trim()}});
+  String(d.body.textContent||'').split(/\r?\n/).forEach(l=>{const m=l.match(/^\s*([A-Za-z_ ]{1,24}?)\s*[:=]\s*(.+?)\s*$/);if(m&&!(m[1].trim() in A))A[m[1].trim()]=m[2]})}catch(e){}}
+const RW=/^w(ard)?([_ ]?(no|num|number|id))?$/i,RI=/^iv([_ ]?(no|num|number|unit|id))?$/i,RB=/^b(lock)?([_ ]?(no|num|number|id))?$/i,RT=/^(town|city|ulb)([_ ]?name)?$/i;
+const XW=/(?:^|[^a-z])(?:ward|wd|w)[\s_\-:#.]*0*(\d+[a-z]?)(?![a-z0-9])/i,
+      XI=/(?:^|[^a-z])(?:iv(?:[\s_\-]*unit)?|i\.v\.)[\s_\-:#.]*0*(\d+[a-z]?)(?![a-z0-9])/i,
+      XB=/(?:^|[^a-z])(?:block|blk|b)[\s_\-:#.]*0*(\d+[a-z]?)(?![a-z0-9])/i;
+/* Work out which ward / IV / block a polygon claims to be. Attributes win over names, names over folders, folders over file name. */
+function ident(it){
+  const A=it.attrs||{},pick=re=>{const k=Object.keys(A).find(k=>re.test(k.trim())&&String(A[k]).trim()!=='');return k?String(A[k]).trim():''};
+  const o={w:pick(RW),iv:pick(RI),b:pick(RB),t:pick(RT),basis:[]};
+  if(o.w)o.basis.push('ward from attribute');if(o.iv)o.basis.push('IV from attribute');if(o.b)o.basis.push('block from attribute');
+  const src=[['placemark name',it.name],['folder name',(it.folder||[]).slice().reverse().join(' / ')],['file path',it.file]];
+  [['w',XW,'ward'],['iv',XI,'IV'],['b',XB,'block']].forEach(([k,rx,lab])=>{if(o[k])return;for(const[s,t]of src){const m=String(t||'').match(rx);if(m){o[k]=m[1];o.basis.push(lab+' from '+s);break}}});
+  return o}
+function parseKml(text,path){
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length)throw new Error('not valid KML');
+  const out=[],ser=new XMLSerializer();
+  [...doc.getElementsByTagNameNS('*','Placemark')].forEach(pm=>{
+    const polys=[...pm.getElementsByTagNameNS('*','Polygon')].map(p=>({outer:ringOf(kid(p,'outerBoundaryIs')),holes:kids(p,'innerBoundaryIs').map(ringOf).filter(r=>r.length>2)})).filter(p=>p.outer.length>2);
+    if(!polys.length)return;
+    const A={};
+    [...pm.getElementsByTagNameNS('*','Data')].forEach(d=>{const n=d.getAttribute('name');if(n)A[n]=txt(kid(d,'value'))||txt(d)});
+    [...pm.getElementsByTagNameNS('*','SimpleData')].forEach(d=>{const n=d.getAttribute('name');if(n)A[n]=txt(d)});
+    descAttrs(txt(kid(pm,'description')),A);
+    const folder=[];for(let p=pm.parentNode;p&&p.nodeType===1;p=p.parentNode){if(p.localName==='Folder'||p.localName==='Document'){const n=txt(kid(p,'name'));if(n)folder.unshift(n)}}
+    const it={file:path,name:txt(kid(pm,'name')),folder,attrs:A,polys,raw:ser.serializeToString(pm)};
+    Object.assign(it,(({w,iv,b,t,basis})=>({w,iv,b,t,basis}))(ident(it)));out.push(it)});
+  return out}
+async function scan(file,path,acc){
+  const n=(path||file.name),e=(n.split('.').pop()||'').toLowerCase();
+  if(e==='kml'){acc.files.push(n);try{const its=parseKml(await file.text(),n);acc.items.push(...its);acc.msg.push(n+': '+its.length+' polygon(s)')}catch(x){acc.msg.push(n+': '+x.message)}return}
+  if((e==='kmz'||e==='zip')&&window.JSZip){const z=await JSZip.loadAsync(await file.arrayBuffer());
+    for(const k of Object.keys(z.files)){const en=z.files[k];if(en.dir)continue;const x=(k.split('.').pop()||'').toLowerCase();
+      if(x==='kml'){acc.files.push(n+' › '+k);try{const its=parseKml(await en.async('string'),(e==='zip'?'':n+' › ')+k);acc.items.push(...its);acc.msg.push(k+': '+its.length+' polygon(s)')}catch(y){acc.msg.push(k+': '+y.message)}}
+      else if(x==='kmz'){const inner=new File([await en.async('uint8array')],k.split('/').pop());await scan(inner,k,acc)}}}}
+async function addKml(files){
+  const acc={items:[],files:[],msg:[]};
+  for(const f of files){try{await scan(f,f.webkitRelativePath||f.name,acc)}catch(e){acc.msg.push((f.name||'file')+': '+e.message)}}
+  const seen=new Set(KM.files);acc.files.forEach(f=>{if(!seen.has(f))KM.files.push(f)});
+  /* Same file uploaded again replaces its earlier polygons */
+  const names=new Set(acc.items.map(i=>i.file));KM.items=KM.items.filter(i=>!names.has(i.file)).concat(acc.items);
+  await persist();paintSummary();
+  return{polygons:acc.items.length,messages:acc.msg}}
+function clearKml(){KM.items=[];KM.files=[];persist();paintSummary()}
+
+/* ---- polygon <-> block matching: never guess ---- */
+function matchBlock(b){
+  const k=[NV(b.iv),NV(b.ward),NV(b.block)],bt=NT(b.town);
+  let hits=KM.items.filter(it=>it.iv&&it.w&&it.b&&NV(it.iv)===k[0]&&NV(it.w)===k[1]&&NV(it.b)===k[2]);
+  if(hits.length&&bt)hits=hits.filter(it=>!it.t||NT(it.t)===bt);
+  let mode=hits.length?'exact':'none';
+  if(!hits.length){
+    /* KML carries ward + block but no IV: accept only when exactly one loaded block has that ward + block */
+    const c=KM.items.filter(it=>!it.iv&&it.w&&it.b&&NV(it.w)===k[1]&&NV(it.b)===k[2]);
+    const same=[...D.blocks.values()].filter(x=>NV(x.ward)===k[1]&&NV(x.block)===k[2]);
+    if(c.length&&same.length===1){hits=c;mode='partial'}}
+  return{hits,mode}}
+
+/* ---- geometry helpers (local metres) ---- */
+function project(rings){let la=0,lo=0,n=0;rings.forEach(r=>r.forEach(p=>{la+=p[1];lo+=p[0];n++}));la/=n;lo/=n;const kx=111320*Math.cos(la*Math.PI/180),ky=110574;return{lo,la,P:p=>[(p[0]-lo)*kx,-(p[1]-la)*ky],kx,ky}}
+const area=r=>{let s=0;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];s+=a[0]*b[1]-b[0]*a[1]}return s/2};
+const perim=r=>{let s=0;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];s+=Math.hypot(b[0]-a[0],b[1]-a[1])}return s};
+const fmtLen=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
+const fmtArea=a=>a>=10000?(a/10000).toFixed(2)+' ha':Math.round(a)+' m²';
+
+/* ================= Findings classification ================= */
+const CATS=[
+ ['corner','Corner-point verification',/corner/i],
+ ['hh','Household checks',/^Households|Household count|Large household/i],
+ ['lm','Landmark checks',/landmark|^Tagged /i],
+ ['time','Capture-time checks',/capture|Time missing|Gap of|captured earlier/i],
+ ['dup','Duplicate and missing records',/Duplicate house|loaded from|older record|also listed in|rows may be duplicated/i],
+ ['str','Structure and owner checks',/Structure name|owner|Observer name/i],
+ ['bnd','Boundary verification',/boundary|description|end point|ends at|starts|not found among|excluded but|Type of area|Other details|IV unit|ward in|auxiliary|LGD/i]
+];
+const OTHER=['oth','Other scrutiny findings'];
+function catOf(m){for(const c of CATS)if(c[2].test(m))return c[0];return OTHER[0]}
+const ORDER=['bnd','corner','hh','str','lm','time','dup','oth'],TITLE=Object.fromEntries(CATS.map(c=>[c[0],c[1]]).concat([OTHER]));
+function collect(b){const r=b.res||{rI:[],bI:[]},out=[];
+  (r.bI||[]).forEach(x=>out.push({sev:x.sev,msg:x.msg,where:'Whole block',ord:-1,rmk:!!x.rmk,cat:catOf(x.msg)}));
+  (r.rI||[]).forEach((L,i)=>L.forEach(x=>{const w=b.rows[i]||{};out.push({sev:x.sev,msg:x.msg,ord:i,lbl:x.lbl,fix:x.fix,cat:catOf(x.msg),
+    where:'Row '+(i+1)+(w.house?' · House '+w.house:'')+(w.struct?' · '+w.struct:(w.owner?' · '+w.owner:''))})}));
+  return out.sort((a,c)=>(SEV[a.sev]??3)-(SEV[c.sev]??3)||a.ord-c.ord)}
+function cornerCard(b,r){try{const t=document.createElement('div');t.innerHTML=checkCards(b,r);return[...t.children].find(c=>/Corner points/.test((c.querySelector('h3')||{}).textContent||''))||null}catch(e){return null}}
+
+/* ================= Page ================= */
+const S={key:null,list:[],back:null,backLabel:'← Back',items:[],view:null,showAll:true};
+let root=null;
+function ensure(){if(root)return root;root=document.createElement('div');root.id='bp';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Block scrutiny detail');
+  root.addEventListener('click',onClick);root.addEventListener('change',e=>{if(e.target.id==='bp_all'){S.showAll=e.target.checked;render()}});
+  document.addEventListener('keydown',e=>{if(root.hidden)return;if(/INPUT|SELECT|TEXTAREA/.test((e.target||{}).tagName||''))return;if(e.key==='Escape')close();else if(e.key==='ArrowLeft')step(-1);else if(e.key==='ArrowRight')step(1)});
+  document.body.appendChild(root);return root}
+function autoCtx(key){const b=D.blocks.get(key),ov=$('#ov');
+  if(ov&&!ov.hidden){const rows=[...document.querySelectorAll('#ovt tr[data-k]')].map(t=>t.dataset.k);if(rows.includes(key))return{list:rows,back:null,backLabel:'← Overview'}}
+  const same=[...D.blocks.values()].filter(x=>x.town===b.town&&x.iv===b.iv).sort((a,c)=>nat(a.ward,c.ward)||nat(a.block,c.block)).map(x=>x.key);
+  return{list:same,back:null,backLabel:'← Back'}}
+function open(key,ctx){const b=D.blocks.get(key);if(!b)return;ensure();ctx=ctx||autoCtx(key);
+  S.key=key;S.list=ctx.list&&ctx.list.length?ctx.list:[key];S.back=ctx.back||null;S.backLabel=ctx.backLabel||'← Back';
+  try{if(!b.res)recheck(b)}catch(e){}
+  root.hidden=false;document.body.style.overflow='hidden';render();root.scrollTop=0}
+function close(){if(!root||root.hidden)return;root.hidden=true;document.body.style.overflow='';
+  try{if($('#ov')&&!$('#ov').hidden)drawOv();if($('#dash')&&!$('#dash').hidden&&window.DSH)DSH.refresh()}catch(e){}
+  const bk=S.back;S.back=null;if(bk)try{bk()}catch(e){}}
+function step(d){const i=S.list.indexOf(S.key),n=S.list[i+d];if(n){S.key=n;render();root.scrollTop=0}}
+function render(){const b=D.blocks.get(S.key);if(!b)return;const r=b.res||{err:0,warn:0,tot:0,rI:[],bI:[]},P=collect(b),i=S.list.indexOf(S.key),n=S.list.length;
+  const cnt=k=>P.filter(x=>x.sev===k).length,e=cnt('err'),w=cnt('warn'),inf=cnt('info');
+  S.items=P;
+  const cc=cornerCard(b,r),m=matchBlock(b);
+  const head='<div class="bp-top"><button type="button" class="alt" data-a="back">'+E(S.backLabel)+'</button><span class="bp-sp"></span>'
+   +'<button type="button" class="alt" data-a="prev"'+(i<=0?' disabled':'')+'>‹ Previous block</button><span class="bp-pos">'+(i<0?'–':i+1)+' of '+n+'</span><button type="button" class="alt" data-a="next"'+(i<0||i>=n-1?' disabled':'')+'>Next block ›</button>'
+   +'<button type="button" data-a="edit">Edit rows in editor →</button></div>';
+  const title='<div class="bp-eyebrow">BLOCK SCRUTINY — DETAILED VIEW</div><h1>Ward '+E(b.ward)+' · IV '+E(b.iv)+' · Block '+E(b.block)+'</h1>'
+   +'<p class="bp-meta">'+(b.town?E(b.town)+' · ':'')+'Observer: <b>'+E(b.obs||'—')+'</b>'+(b.user?' · ID '+E(b.user):'')+(b.status?' · '+E(b.status):'')+'</p>';
+  const big='<div class="bp-big"><div class="bp-n err"><b>'+e+'</b>Errors</div><div class="bp-n warn"><b>'+w+'</b>Warnings</div><div class="bp-n info"><b>'+inf+'</b>Information</div>'
+   +'<div class="bp-n"><b>'+b.rows.length+'</b>Structures</div><div class="bp-n"><b>'+(r.tot==null?'–':r.tot)+'</b>Households</div><div class="bp-n"><b>'+(r.cp==null?'–':r.cp+'/4')+'</b>Corners</div></div>'
+   +'<p class="bp-verdict '+(e?'err':w?'warn':'ok')+'">'+(e?'Fix the errors before exporting.':w?'No errors. Review the warnings.':'Clean. Ready to export.')+'</p>';
+  const tools='<label class="bp-tg"><input type="checkbox" id="bp_all"'+(S.showAll?' checked':'')+'> Show every check, including those with no findings</label>';
+  let k=0;
+  const sections=ORDER.map(id=>{const L=P.filter(x=>x.cat===id);if(!L.length&&!S.showAll)return'';if(!L.length&&id==='oth')return'';
+    const ce=L.filter(x=>x.sev==='err').length,cw=L.filter(x=>x.sev==='warn').length,ico=ce?'❌':cw?'⚠️':L.length?'ℹ️':'✅';
+    const items=L.map(x=>{const idx=S.items.indexOf(x);return'<div class="bp-pt '+x.sev+'"><small>'+E(x.where)+(x.rmk?' · remark':'')+'</small><div>'+E(x.msg)+'</div>'+(x.lbl&&x.fix?'<button type="button" class="alt" data-fix="'+idx+'">'+E(x.lbl)+'</button>':'')+'</div>'}).join('');
+    const extra=id==='corner'&&cc?'<details open class="bp-cc"><summary>Corner comparison with the boundary description</summary>'+cc.outerHTML+'</details>':'';
+    return'<section class="bp-sec '+(ce?'err':cw?'warn':L.length?'info':'ok')+'"><h3>'+ico+' '+E(TITLE[id])+' <span>'+(L.length?(ce?ce+' error'+(ce>1?'s':''):'')+(ce&&cw?' · ':'')+(cw?cw+' warning'+(cw>1?'s':''):'')+(!ce&&!cw?L.length+' note'+(L.length>1?'s':''):''):'No issues')+'</span></h3>'+items+extra+'</section>'}).join('');
+  const bd=b.bnd,bdTxt=bd?'<details class="bp-cc"><summary>Boundary description from the schedule</summary>'+['North','East','South','West'].map((s,j)=>'<div class="bp-bl"><b>'+s+'</b> '+E(bd['NESW'[j]])+'</div>').join('')+'<div class="bp-bl"><b>Type of area</b> '+E((bd.type||[]).join('; ')||'—')+'</div></details>':'';
+  root.innerHTML=head+'<div class="bp-wrap"><main class="bp-find">'+title+big+tools+sections+bdTxt+'</main><aside class="bp-map" id="bp_map">'+mapHtml(b,m)+'</aside></div>';
+  initMap(b,m)}
+
+/* ================= Map panel ================= */
+let MV=null;
+function mapHtml(b,m){
+  MV=null;const head='<h2>Block KML viewer</h2>';
+  if(!KM.items.length)return head+'<div class="bp-nomap"><b>No KML boundaries loaded.</b><p>Upload .kml or .kmz files, or a ZIP that contains them, on the Upload page. They are matched to blocks by Ward, IV and Block number.</p></div>';
+  if(!m.hits.length)return head+'<div class="bp-nomap"><b>No matching KML boundary for this block.</b><p>'+KM.items.length+' KML polygon(s) from '+KM.files.length+' file(s) are loaded, but none is labelled Ward '+E(b.ward)+' · IV '+E(b.iv)+' · Block '+E(b.block)+'. A polygon is only shown when its ward, IV and block (from its attributes, name, folder or file name) match exactly. An unrelated polygon is never displayed.</p></div>'
+    +'<p class="bp-sm">'+KM.files.length+' KML file(s) · '+KM.items.length+' polygons · <a href="#" data-a="clearkml">Clear KML</a></p>';
+  const polys=[];m.hits.forEach(h=>h.polys.forEach(p=>polys.push(p)));
+  const allr=[];polys.forEach(p=>{allr.push(p.outer);p.holes.forEach(h=>allr.push(h))});
+  const pj=project(allr),M=allr.map(r=>r.map(pj.P));
+  let A=0,Pm=0,nv=0;polys.forEach((p,i)=>{const o=p.outer.map(pj.P);let a=Math.abs(area(o));p.holes.forEach(h=>a-=Math.abs(area(h.map(pj.P))));A+=a;Pm+=perim(o);nv+=p.outer.length});
+  const c=polys[0].outer,cx=c.reduce((s,p)=>s+p[0],0)/c.length,cy=c.reduce((s,p)=>s+p[1],0)/c.length;
+  MV={pj,M,polys,m,cx,cy,hit:m.hits[0]};
+  const src=m.hits.map(h=>E(h.file)).filter((v,i,a)=>a.indexOf(v)===i).join(', ');
+  const warn=m.mode==='partial'?'<p class="bp-flag warn">Matched on ward and block only — the KML has no IV number. Confirm this is the right polygon.</p>':m.hits.length>1?'<p class="bp-flag warn">'+m.hits.length+' KML features carry this ward, IV and block. All are shown together; confirm they are parts of one block.</p>':'';
+  return head+warn+'<div class="bp-mapbox"><svg id="bp_svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Block boundary polygon"></svg>'
+   +'<div class="bp-mc"><button type="button" class="alt" data-a="zin" aria-label="Zoom in">＋</button><button type="button" class="alt" data-a="zout" aria-label="Zoom out">－</button><button type="button" class="alt" data-a="fit" aria-label="Fit to block">⤢</button><button type="button" class="alt bp-touch" data-a="gest">✋ Move map</button></div>'
+   +'<div class="bp-scale" id="bp_scale"></div><div class="bp-n-arrow">N<br>↑</div></div>'
+   +'<div class="bp-read" id="bp_read">Hover or tap a corner point to read its coordinates.</div>'
+   +'<dl class="bp-facts"><dt>Boundary</dt><dd>'+E(m.hits[0].name||'(unnamed)')+(m.hits.length>1?' + '+(m.hits.length-1)+' more':'')+'</dd><dt>Matched by</dt><dd>'+(m.mode==='partial'?'ward + block':'ward + IV + block')+' · '+E(m.hits[0].basis.join(', '))+'</dd>'
+   +'<dt>Source</dt><dd>'+src+'</dd><dt>Corner points</dt><dd>'+nv+'</dd><dt>Area</dt><dd>'+fmtArea(A)+' (approx.)</dd><dt>Perimeter</dt><dd>'+fmtLen(Pm)+'</dd><dt>Centre</dt><dd>'+cy.toFixed(6)+', '+cx.toFixed(6)+'</dd></dl>'
+   +'<div class="bp-mact"><button type="button" class="alt" data-a="dlkml">Download this block’s KML</button> <a class="bp-link" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+cy.toFixed(6)+','+cx.toFixed(6)+'">Open centre in Google Maps ↗</a></div>'
+   +'<p class="bp-sm">No base map is loaded, so this works offline. · '+KM.files.length+' KML file(s) · '+KM.items.length+' polygons · <a href="#" data-a="clearkml">Clear KML</a></p>'}
+function initMap(b,m){const svg=$('#bp_svg');if(!svg||!MV)return;
+  let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;MV.M.forEach(r=>r.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}));
+  const w=Math.max(x1-x0,1),h=Math.max(y1-y0,1),pad=Math.max(w,h)*.08;MV.fit={x:x0-pad,y:y0-pad,w:w+2*pad,h:h+2*pad};MV.v={...MV.fit};MV.svg=svg;
+  MV.vs=[];MV.M.forEach((r,ri)=>r.forEach((p,pi)=>MV.vs.push({p,ri,pi})));
+  const hole=new Set();let ri=0;MV.polys.forEach(p=>{ri++;p.holes.forEach(()=>{hole.add(ri);ri++})});MV.hole=hole;
+  svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e,e.deltaY<0?1.25:.8)},{passive:false});
+  const ptr=new Map();let drag=null,pinch=0;
+  svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});drag={x:e.clientX,y:e.clientY,v:{...MV.v},moved:false};if(ptr.size===2){const a=[...ptr.values()];pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}});
+  svg.addEventListener('pointermove',e=>{if(ptr.has(e.pointerId))ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(ptr.size===2){const a=[...ptr.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch&&d){zoomAt({clientX:(a[0].x+a[1].x)/2,clientY:(a[0].y+a[1].y)/2},d/pinch);pinch=d}return}
+    if(drag&&ptr.size===1){const s=scale(),dx=(e.clientX-drag.x)*s,dy=(e.clientY-drag.y)*s;if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>3)drag.moved=true;MV.v.x=drag.v.x-dx;MV.v.y=drag.v.y-dy;draw()}
+    else hover(e)});
+  const up=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch=0;if(drag&&!drag.moved&&ptr.size===0)hover(e,true);if(ptr.size===0)drag=null};
+  svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+  new ResizeObserver(()=>draw()).observe(svg);
+  if(matchMedia('(pointer:coarse)').matches)svg.classList.add('lock');else{const t=root.querySelector('.bp-touch');if(t)t.hidden=true}
+  draw()}
+function scale(){const r=MV.svg.getBoundingClientRect();return Math.max(MV.v.w/Math.max(r.width,1),MV.v.h/Math.max(r.height,1))}
+function toWorld(e){const r=MV.svg.getBoundingClientRect(),s=scale(),cx=MV.v.x+MV.v.w/2,cy=MV.v.y+MV.v.h/2;return[cx+(e.clientX-r.left-r.width/2)*s,cy+(e.clientY-r.top-r.height/2)*s]}
+function zoomAt(e,f){const[wx,wy]=toWorld(e);f=Math.min(Math.max(f,.1),10);const nw=MV.v.w/f,nh=MV.v.h/f;
+  if(nw<MV.fit.w/400||nw>MV.fit.w*40)return;
+  const r=MV.svg.getBoundingClientRect(),s0=scale(),px=(e.clientX-r.left-r.width/2)*s0/f,py=(e.clientY-r.top-r.height/2)*s0/f;
+  const ncx=wx-px,ncy=wy-py;MV.v={x:ncx-nw/2,y:ncy-nh/2,w:nw,h:nh};draw()}
+function draw(){if(!MV||!MV.svg)return;const svg=MV.svg,r=svg.getBoundingClientRect(),s=scale(),v=MV.v;
+  const cx=v.x+v.w/2,cy=v.y+v.h/2,vw=r.width*s,vh=r.height*s;svg.setAttribute('viewBox',(cx-vw/2)+' '+(cy-vh/2)+' '+vw+' '+vh);
+  const path=MV.M.map((ring,i)=>'M'+ring.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L')+'Z').join('');
+  const rad=4.5*s,dots=MV.vs.length<=800?MV.vs.map((q,i)=>'<circle cx="'+q.p[0].toFixed(2)+'" cy="'+q.p[1].toFixed(2)+'" r="'+rad.toFixed(3)+'" class="bp-v'+(MV.sel===i?' sel':'')+'"/>').join(''):'';
+  const grid=gridLines(vw,vh,cx,cy,s);
+  svg.innerHTML=grid+'<path d="'+path+'" class="bp-poly" fill-rule="evenodd"/>'+dots;
+  const nice=[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000],tgt=90*s,L=nice.reduce((a,c)=>Math.abs(c-tgt)<Math.abs(a-tgt)?c:a,1);
+  const sc=$('#bp_scale');if(sc)sc.innerHTML='<i style="width:'+(L/s).toFixed(0)+'px"></i>'+fmtLen(L)}
+function gridLines(vw,vh,cx,cy,s){const nice=[10,20,50,100,200,500,1000,2000,5000,10000],step=nice.find(n=>n/s>=70)||10000;let o='';
+  const x0=Math.floor((cx-vw/2)/step)*step,y0=Math.floor((cy-vh/2)/step)*step;
+  for(let x=x0;x<=cx+vw/2;x+=step)o+='<line x1="'+x+'" y1="'+(cy-vh/2)+'" x2="'+x+'" y2="'+(cy+vh/2)+'" class="bp-g"/>';
+  for(let y=y0;y<=cy+vh/2;y+=step)o+='<line x1="'+(cx-vw/2)+'" y1="'+y+'" x2="'+(cx+vw/2)+'" y2="'+y+'" class="bp-g"/>';return o}
+function hover(e,pin){if(!MV||!MV.vs.length)return;const[wx,wy]=toWorld(e),s=scale();let best=-1,bd=1e18;
+  MV.vs.forEach((q,i)=>{const d=Math.hypot(q.p[0]-wx,q.p[1]-wy);if(d<bd){bd=d;best=i}});
+  const rd=$('#bp_read'),ll=[MV.pj.lo+wx/MV.pj.kx,MV.pj.la-wy/MV.pj.ky];
+  if(best>=0&&bd/s<14){const q=MV.vs[best],raw=rawPt(best);if(pin||MV.sel!==best){MV.sel=best;draw()}
+    rd.innerHTML='<b>Corner point '+(q.pi+1)+'</b> · '+raw[1].toFixed(6)+', '+raw[0].toFixed(6)+' <span class="bp-sm">(lat, lon)</span>'}
+  else{if(MV.sel!=null){MV.sel=null;draw()}rd.innerHTML='Cursor: '+ll[1].toFixed(6)+', '+ll[0].toFixed(6)}}
+function rawPt(i){let n=0;for(const p of MV.polys){for(const r of[p.outer,...p.holes]){if(i<n+r.length)return r[i-n];n+=r.length}}return[0,0]}
+function onClick(e){const t=e.target.closest('[data-a],[data-fix]');if(!t)return;
+  if(t.dataset.fix!==undefined){const x=S.items[+t.dataset.fix],b=D.blocks.get(S.key);if(x&&x.fix&&b){try{x.fix();recheck(b)}catch(er){}render()}return}
+  const a=t.dataset.a;if(a==='back')close();else if(a==='prev')step(-1);else if(a==='next')step(1);
+  else if(a==='edit'){const k=S.key;S.back=null;close();try{setTab('ov')}catch(er){}try{ORIG_OPENB(k)}catch(er){}}
+  else if(a==='zin')zoomAt({clientX:cxy().x,clientY:cxy().y},1.4);else if(a==='zout')zoomAt({clientX:cxy().x,clientY:cxy().y},1/1.4);
+  else if(a==='fit'&&MV){MV.v={...MV.fit};draw()}
+  else if(a==='gest'){const s=$('#bp_svg');if(s){s.classList.toggle('lock');t.textContent=s.classList.contains('lock')?'✋ Move map':'↕ Scroll page'}}
+  else if(a==='dlkml'&&MV){const kml='<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>\n'+MV.m.hits.map(h=>h.raw).join('\n')+'\n</Document></kml>',b=D.blocks.get(S.key),
+      a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([kml],{type:'application/vnd.google-earth.kml+xml'}));a2.download='Ward'+(b?b.ward:'')+'_IV'+(b?b.iv:'')+'_Block'+(b?b.block:'')+'.kml';a2.click();setTimeout(()=>URL.revokeObjectURL(a2.href),2000)}
+  else if(a==='clearkml'){e.preventDefault();if(confirm('Remove all loaded KML boundaries from this browser?')){clearKml();render()}}}
+function cxy(){const r=MV.svg.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}}
+function paintSummary(){const el=document.getElementById('uf_dash_source');if(!el||!KM.files.length)return;let s=el.textContent.replace(/ · \d+ KML polygon\(s\).*$/,'');
+  const mt=D&&D.blocks?[...D.blocks.values()].filter(b=>matchBlock(b).hits.length).length:0;
+  el.textContent=s+' · '+KM.items.length+' KML polygon(s) · '+mt+' block(s) matched'}
+
+/* ================= Wiring ================= */
+const ORIG_OPENB=window.openB;
+window.openB=function(k){open(k)};
+/* Overview table: row click opens the detail page, in the order currently listed */
+const ovt=$('#ovt');if(ovt)ovt.onclick=e=>{const tr=e.target.closest('tr');if(tr&&tr.dataset.k)open(tr.dataset.k)};
+/* Dashboard observer → IV dialog: block buttons open the detail page with prev/next across that IV */
+document.addEventListener('click',e=>{const c=e.target.closest('#obs_dlg [data-bk]');if(!c)return;e.stopPropagation();e.preventDefault();
+  const dlg=document.getElementById('obs_dlg'),list=[...dlg.querySelectorAll('[data-bk]')].map(x=>x.dataset.bk),b0=D.blocks.get(c.dataset.bk);if(!b0)return;
+  const u=String(b0.user==null?'':b0.user),k=b0.town+'|'+b0.iv;
+  if(dlg.open)dlg.close();
+  open(c.dataset.bk,{list,backLabel:'← Blocks of IV '+b0.iv,back:()=>{try{window.OBSX&&OBSX.openIV(u,k)}catch(er){}}})},true);
+/* Files: strip KML/KMZ from the portal reader and keep them for the viewer */
+try{const _r=readFiles;readFiles=async function(files){const all=[...files],kml=all.filter(f=>/\.(kml|kmz)$/i.test(f.name)),rest=all.filter(f=>!kml.includes(f));
+  if(kml.length)try{await addKml(kml)}catch(e){}
+  if(!rest.length)return;return _r.call(this,rest)}}catch(e){}
+restore().then(()=>{try{paintSummary()}catch(e){}});
+window.KMLB={summary:paintSummary,add:addKml,items:()=>KM.items,clear:clearKml,match:matchBlock};
+window.BP={open,close,step};
 })();
 </script>
 </body></html>
