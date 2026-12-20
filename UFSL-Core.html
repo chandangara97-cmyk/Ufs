@@ -2224,30 +2224,7 @@ wb.addEventListener('click',e=>{const t=e.target.closest('.wt>button'),m=e.targe
 document.addEventListener('click',e=>{if(e.target.closest('#cb_log [data-tab],#cb_log [data-k]')){document.body.classList.add('mod');title.textContent=''}},true);
 })();
 </script>
-<script>
-// Phone Back button: block -> module -> Workbench; on the Workbench it warns once before leaving
-(()=>{
-const $i=id=>document.getElementById(id);
-const depth=()=>!document.body.classList.contains('mod')?0:(!$i('bv').hidden||(!$i('bvl').hidden&&!$i('bl_dt').hidden&&$i('bl_dt').firstChild))?2:1;
-let armed=false,cur=0,skip=false;
-function sync(){if(!armed||skip)return;const want=1+depth();
- while(cur<want){history.pushState({ufs:++cur},'')}
- if(cur>want){skip=true;const n=want-cur;cur=want;history.go(n)}}
-const toast=m=>{const t=document.createElement('div');t.setAttribute('role','status');t.textContent=m;t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:99;background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:13px;white-space:nowrap';document.body.appendChild(t);setTimeout(()=>t.remove(),2200)};
-addEventListener('popstate',()=>{
- if(skip){skip=false;sync();return}
- if(!armed){history.pushState({ufs:'trap'},'');toast('Back is disabled. Use Logout to exit.');return}cur=Math.max(0,cur-1);
- const d=depth();
- if(d==2){if(!$i('bv').hidden)setTab(window.obFrom?'ob':'ov');else $i('bl_back').click()}
- else if(d==1){document.body.classList.remove('mod');scrollTo(0,0)}
- else{armed=false;cur=0;history.pushState({ufs:'trap'},'');toast('Back is disabled. Use Logout to exit.')}
-});
-try{history.pushState({ufs:'trap'},'')}catch(e){}
-const arm=()=>{if(!armed){armed=true;cur=0}setTimeout(sync,0)};
-addEventListener('click',arm,true);addEventListener('keydown',arm,true);
-new MutationObserver(sync).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','class']});
-})();
-</script>
+
 <script>
 (()=>{
 const $i=id=>document.getElementById(id),SV={err:'Errors',warn:'Warnings',info:'Notes'};
@@ -3442,6 +3419,66 @@ window.BP={open,close,step};
 #bp .bp-cnt{font-weight:700;color:var(--mute);margin-left:4px}#bp .bp-rows{display:flex;flex-wrap:wrap;gap:3px 12px;list-style:none;padding:0;margin:3px 0 0}#bp .bp-rows li{font-size:12px;color:var(--mute);display:flex;gap:6px;align-items:center}
 #bp .bp-oklist{font-size:13px;color:var(--mute);margin:8px 0}#bp .bp-oklist b{color:var(--ok)}
 @media(max-width:640px){#bp .bp-big{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* UFSL mobile-first usability layer */
+@media (max-width: 760px) {
+  html, body { width:100%; max-width:100%; overflow-x:hidden; -webkit-text-size-adjust:100%; }
+  body { padding-bottom:env(safe-area-inset-bottom); }
+  .vnav { position:sticky; top:0; z-index:1200; min-height:56px; padding:8px 104px 8px 12px!important; gap:8px; }
+  .vnav .brand { max-width:calc(100vw - 158px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px!important; }
+  .vnav .tg { flex:0 0 40px; min-width:40px; min-height:40px; }
+  .vnav nav { width:100%; max-height:45vh; overflow:auto; padding:8px 2px 12px!important; }
+  .vnav.open { flex-wrap:wrap!important; }
+  .vnav.open nav a { display:block; width:100%; padding:11px 10px; border-bottom:1px solid rgba(143,174,196,.14); }
+  .ufsl-page-nav { position:sticky; top:56px; z-index:1100; display:flex; flex-wrap:nowrap; gap:6px; width:100%; max-width:100%; padding:7px 8px!important; margin:0 0 12px!important; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
+  .ufsl-page-nav a { flex:0 0 auto; min-height:40px; display:inline-flex; align-items:center; white-space:nowrap; font-size:12px; padding:8px 11px!important; }
+  .ufsl-page-nav strong { display:none; }
+  main { width:100%; max-width:100%!important; min-width:0; padding:16px 11px 36px!important; overflow-x:clip; }
+  main>h1 { font-size:clamp(23px,6vw,29px)!important; line-height:1.15; }
+  main>h1+div { font-size:12px!important; line-height:1.5; }
+  .tabs { position:sticky; top:106px!important; z-index:1000; max-width:100%; flex-wrap:nowrap!important; overflow-x:auto!important; overflow-y:hidden; -webkit-overflow-scrolling:touch; padding:7px!important; margin:10px 0 12px!important; }
+  .tabs button { flex:0 0 auto; min-height:40px; white-space:nowrap; font-size:12px; padding:8px 11px!important; }
+  .card, .fb, .readiness-panel { min-width:0; padding:13px!important; margin:11px 0!important; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; }
+  .bar > button, .bar > input, .bar > select, .bar > textarea { flex:1 1 145px; min-width:0!important; max-width:100%; }
+  button, input, select, textarea { font-size:16px!important; }
+  button { min-height:42px; padding:9px 12px!important; touch-action:manipulation; }
+  input, select, textarea { min-height:44px!important; max-width:100%; }
+  input[type=checkbox], input[type=radio] { width:20px!important; height:20px!important; min-height:20px!important; flex:0 0 auto; }
+  label { max-width:100%; }
+  .upload-options { display:grid!important; grid-template-columns:minmax(0,1fr)!important; gap:10px!important; }
+  .upload-card { min-height:0!important; padding:16px!important; }
+  .intake-hero { display:block!important; padding:20px 16px!important; }
+  .intake-hero h2 { font-size:25px!important; }
+  .intake-hero p { font-size:13px; }
+  .hero-mark { display:none!important; }
+  .readiness-grid, .tool-grid, .dash-kpis { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+  .dash-two, .upload-options { grid-template-columns:minmax(0,1fr)!important; }
+  .wrap, .file-table-wrap, .card.wrap { width:100%; max-width:100%; overflow-x:auto!important; -webkit-overflow-scrolling:touch; }
+  table { max-width:none; }
+  .wrap table, .file-table-wrap table { min-width:760px; }
+  #uc .tw { max-width:100%; overflow:auto!important; -webkit-overflow-scrolling:touch; }
+  #ivn_map { max-width:100%; overflow:auto; }
+  #ivn_map svg { min-width:520px; }
+  #bp #bp_svg { height:55vh!important; min-height:300px; }
+  #ufsl_ep .ep { width:calc(100vw - 20px)!important; max-width:calc(100vw - 20px); height:calc(100dvh - 24px)!important; max-height:calc(100dvh - 24px); padding:52px 15px 18px!important; border-radius:16px!important; gap:12px!important; }
+  #ufsl_ep .st { grid-template-columns:minmax(0,1fr)!important; gap:8px!important; }
+  #ufsl_ep .it { padding:11px!important; }
+  .modal, dialog, [role=dialog] { max-width:calc(100vw - 20px); }
+  pre, code { overflow-wrap:anywhere; }
+}
+@media (max-width:390px) {
+  .readiness-grid, .tool-grid, .dash-kpis { grid-template-columns:minmax(0,1fr)!important; }
+  .vnav .brand { font-size:12px!important; }
+  .ufsl-page-nav a { font-size:11px; padding:7px 9px!important; }
+  main { padding-left:9px!important; padding-right:9px!important; }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .vnav nav { max-height:34vh; }
+  .ufsl-page-nav { top:52px; }
+  .tabs { top:100px!important; }
+}
+
 </style>
 <script id="ufsl-ivl-js">
 /* ===== IV list page: "IV units needing correction" as a real page (route #tool=ivl) ===== */
@@ -3503,4 +3540,27 @@ try{const _d=drawOv;drawOv=function(){const r=_d.apply(this,arguments);try{if(se
 ensure();
 })();
 </script>
-</body></html>
+</b<script id="ufsl-back-navigation-fix">
+/* Allow normal browser Back navigation. Internal module changes are recorded in
+   the URL hash so Back returns to the previous module instead of being blocked. */
+(()=>{
+  const original = window.setTab;
+  if (typeof original === 'function' && !original.__ufslHistoryAware) {
+    const wrapped = function(tab) {
+      try {
+        const allowed = new Set(['intake','dash','ivl','ov','bv','bn','bvl','gis','ms','mg','vf','cv','uc','sg','manual-scrutiny','ob','iv-numbering','status-center']);
+        if (allowed.has(String(tab))) {
+          const next = '#tool=' + encodeURIComponent(String(tab));
+          if (location.hash !== next) history.pushState({ufslTool:String(tab)}, '', next);
+        }
+      } catch (err) { console.warn('UFSL navigation history update skipped', err); }
+      return original.apply(this, arguments);
+    };
+    wrapped.__ufslHistoryAware = true;
+    window.setTab = wrapped;
+  }
+  // Browser Back/Forward changes the hash; the multipage router listens to
+  // hashchange and restores the correct section. No history trap is installed.
+})();
+</script>
+ody></html>

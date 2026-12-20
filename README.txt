@@ -59,3 +59,9 @@ Upload the town ZIP/folder as before (Portal Data, Schedules, `Shimla QGIS` with
 - Kept existing scrutiny checks, file readers, QGIS/KML matching, block detail viewer, and per-tool entry pages intact.
 
 Validation performed: all application-authored inline JavaScript blocks pass Node syntax checks (bundled third-party spreadsheet/ZIP libraries excluded); all 18 routed workspace IDs are present in the core HTML. Test with representative town data before operational use.
+
+
+NAVIGATION UPDATE (20 Dec 2026)
+- Browser Back and Forward are no longer blocked by a history trap.
+- Switching tools records the selected module in the URL history, so Back returns to the previous tool.
+- The fixed Logout button remains available on every screen; Logout clears the local session as before.
