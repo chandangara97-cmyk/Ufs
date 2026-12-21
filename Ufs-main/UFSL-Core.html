@@ -2790,8 +2790,9 @@ window.OBSX={draw,openIV,openBlock};
  $('uf_file_rows').innerHTML=files.length?files.map(x=>fileRow(x.name,typeOf(x.name),x.result||'Found')).join(''):'<tr><td colspan="3">No files scanned yet.</td></tr>';
  }
  function classify(files){const c={portal:0,boundary:0,shp:0,dbf:0,qgis:0,support:0};files.forEach(f=>{const e=ext(f.name),n=f.name.toLowerCase();if(['csv','xls','xlsx','html','htm'].includes(e)){c.portal++;if(/bound|boundary|nesw|schedule/.test(n))c.boundary++}if(e==='shp')c.shp++;if(e==='dbf')c.dbf++;if(['qgs','qgz'].includes(e))c.qgis++;if(['shx','prj','cpg'].includes(e))c.support++});return c}
+ function ufPick(paths){const tab=/\.(csv|xlsx?|html?)$/i,sch=/(^|\/)schedules?([ _-][^\/]*)?\//i,pd=/(^|\/)portal[ _-]*data\//i,has=paths.some(p=>pd.test(p)&&tab.test(p));return paths.filter(p=>!sch.test(p)&&!(has&&tab.test(p)&&!pd.test(p)))}
  async function handle(inputFiles){if(busy)return;busy=true;$('uf_progress').hidden=false;$('uf_progress_text').textContent='Scanning folders, ZIP archives and file types…';let all=[],gis=[],portal=[],qgis=[],kml=[];const add=(f,path)=>{try{const named=new File([f],path||f.name,{type:f.type||'application/octet-stream',lastModified:f.lastModified});all.push(named);const e=ext(named.name);if(['shp','dbf','shx','prj','cpg'].includes(e))gis.push(named);else if(['csv','xls','xlsx','html','htm'].includes(e))portal.push(named);else if(['qgs','qgz'].includes(e))qgis.push(named);else if(['kml','kmz'].includes(e))kml.push(named)}catch(e){all.push(f)}};
- try{for(const f of inputFiles){if(/\.zip$/i.test(f.name)&&window.JSZip){const z=await JSZip.loadAsync(await f.arrayBuffer());for(const k of Object.keys(z.files)){const ent=z.files[k];if(ent.dir)continue;const e=ext(k);if(!['csv','xls','xlsx','html','htm','shp','dbf','shx','prj','cpg','qgs','qgz','kml','kmz'].includes(e))continue;const blob=await ent.async('uint8array');add(new File([blob],k.split('/').pop()),k)} }else{const path=f.webkitRelativePath||f.name;add(f,path)}}
+ try{const okPaths=new Set(ufPick([...inputFiles].map(f=>f.webkitRelativePath||f.name)));for(const f of inputFiles){if(!okPaths.has(f.webkitRelativePath||f.name))continue;if(/\.zip$/i.test(f.name)&&window.JSZip){const z=await JSZip.loadAsync(await f.arrayBuffer());for(const k of ufPick(Object.keys(z.files).filter(k=>!z.files[k].dir))){const ent=z.files[k];const e=ext(k);if(!['csv','xls','xlsx','html','htm','shp','dbf','shx','prj','cpg','qgs','qgz','kml','kmz'].includes(e))continue;const blob=await ent.async('uint8array');add(new File([blob],k.split('/').pop()),k)} }else{const path=f.webkitRelativePath||f.name;add(f,path)}}
  lastFiles=all;const counts=classify(all);paint(all,[],counts);$('uf_progress_text').textContent=`Found ${all.length} relevant files. Loading portal data and GIS layers…`;
  if(!portal.length&&!kml.length&&!gis.some(f=>ext(f.name)==='shp')){throw new Error('No supported portal data or GIS shapefile components were found. Upload CSV/Excel/HTML portal data or a ZIP/folder containing .shp and .dbf files.')}
  if(portal.length){await readFiles(portal)}
@@ -2800,7 +2801,7 @@ window.OBSX={draw,openIV,openBlock};
  const miss=[];if(!counts.portal)miss.push('Portal listing / data files');if(!counts.boundary)miss.push('Boundary schedule file (filename should include boundary / schedule)');if(!counts.shp||!counts.dbf)miss.push('Complete GIS shapefile pairs (.shp + .dbf)');if(!counts.qgis)miss.push('QGIS project (.qgs / .qgz)');
  const resultRows=all.map(f=>({name:f.name,result:'Found'}));if(counts.shp!==counts.dbf)resultRows.push({name:'GIS shapefile pairing',result:'Missing .'+(counts.shp>counts.dbf?'dbf':'shp')+' counterpart for one or more layers'});
  paint(resultRows,miss,counts);$('uf_dash_source').textContent=`${all.length} files scanned · ${portal.length} portal files · ${gis.length} GIS components · ${qgis.length} QGIS projects`;try{window.KMLB&&KMLB.summary()}catch(e){}
- document.body.classList.add('mod');$('intake').hidden=true;$('dash').hidden=false;$('tabs').hidden=false;$('wb').style.display='none';setTab('dash');window.scrollTo({top:0,behavior:'smooth'});
+ document.body.classList.add('mod');$('intake').hidden=true;$('dash').hidden=false;$('tabs').hidden=false;$('wb').style.display='none';setTab('dash');window.scrollTo({top:0,behavior:'smooth'});window.WM&&WM.show();
  }catch(e){$('uf_progress_text').textContent=e.message;paint(all,[],classify(all));}finally{busy=false;if(!$('uf_progress_text').textContent.startsWith('No supported'))$('uf_progress').hidden=true;}}
  ['uf_folder','uf_zip','uf_files'].forEach(id=>$(id).addEventListener('change',e=>{if(e.target.files?.length)handle([...e.target.files]);e.target.value=''}));
  $('uf_reset').onclick=()=>{if(!confirm('Clear this upload session and start again?'))return;location.reload()};$('uf_more').onclick=()=>{document.body.classList.remove('mod');$('intake').hidden=false;$('dash').hidden=true;$('tabs').hidden=true;window.scrollTo({top:0,behavior:'smooth'})};
@@ -3042,7 +3043,7 @@ function showM(){
 }
 window.IVP={show:showM,render:renderCard,rank};
 try{const _d=drawOv;drawOv=function(){const r=_d.apply(this,arguments);try{renderCard()}catch(e){}return r}}catch(e){}
-try{const _r=readFiles;readFiles=async function(){const r=await _r.apply(this,arguments);try{if(D.blocks.size){renderCard();setTimeout(showM,400)}}catch(e){}return r}}catch(e){}
+try{const _r=readFiles;readFiles=async function(){const r=await _r.apply(this,arguments);try{if(D.blocks.size){renderCard()}}catch(e){}return r}}catch(e){}
 })();
 </script>
 <style id="ufsl-block-page-css">
@@ -3389,7 +3390,7 @@ try{const _r=readFiles;readFiles=async function(files){const all=[...files],kml=
   if(!rest.length)return;return _r.call(this,rest)}}catch(e){}
 restore().then(()=>{try{paintSummary()}catch(e){}});
 window.KMLB={sync:syncGis,exportZip,summary:paintSummary,add:addKml,items:()=>KM.items,clear:clearKml,match:matchBlock};
-window.BP={open,close,step};
+window.BP={open,close,step,collect,ORDER,TITLE};
 })();
 </script>
 <style id="ufsl-ivl-css">
@@ -3647,6 +3648,66 @@ ensure();
   }
   // Browser Back/Forward changes the hash; the multipage router listens to
   // hashchange and restores the correct section. No history trap is installed.
+})();
+</script>
+<style>
+#wm{position:fixed;inset:0;z-index:99000;overflow:auto;background:var(--bg);color:var(--ink);padding:16px}
+#wm[hidden]{display:none}#wm .in{max-width:1100px;margin:auto}
+#wm .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#wm .t{display:block;text-align:left;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--ok);border-radius:10px;padding:14px;cursor:pointer}
+#wm .t b{display:block;font-size:18px}#wm .t small{color:var(--mute)}
+#wm .t.err{border-left-color:var(--err)}#wm .t.warn{border-left-color:var(--warn)}#wm .t.info{border-left-color:var(--info)}
+#wm .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}#wm h3{margin:16px 0 8px}
+#wm_btn{position:fixed;right:12px;bottom:12px;z-index:98000}
+</style>
+<script>
+(()=>{
+const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let v='home',cat='',q='',el,btn;
+const nat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
+const blocks=()=>[...D.blocks.values()].sort((a,b)=>nat(a.ward,b.ward)||nat(a.iv,b.iv)||nat(a.block,b.block));
+const name=b=>'Ward '+E(b.ward)+' · IV '+E(b.iv)+' · Block '+E(b.block);
+const sev=L=>L.some(x=>x.sev==='err')?'err':L.some(x=>x.sev==='warn')?'warn':L.length?'info':'';
+const tile=(attr,cls,title,sub)=>'<button type="button" class="t '+cls+'" '+attr+'><b>'+title+'</b><small>'+sub+'</small></button>';
+function render(){
+  const B=blocks();B.forEach(b=>{if(!b.res)recheck(b)});
+  const all=B.map(b=>({b,f:BP.collect(b)}));
+  let h='<div class="bar">'+(v!=='home'?'<button type="button" class="alt" data-go="'+(v==='cat'?'checks':'home')+'">← Back</button>':'')+'<button type="button" class="alt" data-go="close">Open dashboard</button></div>';
+  if(v==='home')h+='<h2>How do you want to scrutinise?</h2><div class="g">'+tile('data-go="blocks"','info','Block-wise correction',B.length+' blocks')+tile('data-go="checks"','info','Scrutiny check-wise',BP.ORDER.length+' check groups')+'</div>';
+  if(v==='blocks'){
+    h+='<h2>Block-wise correction</h2><p><input id="wm_q" placeholder="Search ward, IV, block or observer" value="'+E(q)+'"></p><div class="g">';
+    all.forEach(({b,f})=>{h+=tile('data-k="'+E(b.key)+'" data-s="'+E((name(b)+' '+(b.obs||'')).toLowerCase())+'"',sev(f),name(b),b.res.err+' errors · '+b.res.warn+' warnings<br>'+E(b.obs||''))});
+    h+='</div>';
+  }
+  if(v==='checks'){
+    h+='<h2>Scrutiny check-wise</h2><div class="g">';
+    BP.ORDER.forEach(id=>{const f=all.flatMap(x=>x.f.filter(y=>y.cat===id)),n=all.filter(x=>x.f.some(y=>y.cat===id)).length;
+      h+=tile('data-cat="'+id+'"',sev(f),E(BP.TITLE[id]),f.length?f.length+' findings in '+n+' blocks':'No findings')});
+    h+='</div>';
+  }
+  if(v==='cat'){
+    h+='<h2>'+E(BP.TITLE[cat])+'</h2>';let any=0;
+    all.forEach(({b,f})=>{const L=f.filter(x=>x.cat===cat);if(!L.length)return;any=1;
+      h+='<h3>'+name(b)+'</h3><div class="g" style="grid-template-columns:1fr">'+L.map(x=>tile('data-k="'+E(b.key)+'"',x.sev,E(x.msg),E(x.where))).join('')+'</div>'});
+    if(!any)h+='<p>No findings for this check.</p>';
+  }
+  el.firstChild.innerHTML=h;filter();
+}
+function filter(){if(v==='blocks')el.querySelectorAll('[data-s]').forEach(t=>t.hidden=!t.dataset.s.includes(q.toLowerCase()))}
+function ensure(){if(el)return;
+  el=document.createElement('div');el.id='wm';el.hidden=true;el.innerHTML='<div class="in"></div>';document.body.appendChild(el);
+  el.addEventListener('input',e=>{if(e.target.id==='wm_q'){q=e.target.value;filter()}});
+  el.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+    if(t.dataset.k){const list=[...new Set([...el.querySelectorAll('[data-k]:not([hidden])')].map(x=>x.dataset.k))];BP.open(t.dataset.k,{list,backLabel:'← Back'});return}
+    if(t.dataset.cat){cat=t.dataset.cat;v='cat'}else if(t.dataset.go==='close'){el.hidden=true;return}else v=t.dataset.go;
+    render();el.scrollTop=0});
+}
+window.WM={show(){if(!D.blocks.size)return;ensure();v='home';q='';el.hidden=false;render();
+  if(!btn){btn=document.createElement('button');btn.type='button';btn.id='wm_btn';btn.textContent='Block / check view';btn.onclick=()=>WM.show();document.body.appendChild(btn)}}};
+/* refresh after a block is closed; hide when moving to the editor or another page */
+document.addEventListener('click',e=>{if(el&&e.target.closest('#bp [data-a="edit"]'))el.hidden=true},true);
+addEventListener('popstate',()=>{if(el&&!el.hidden)setTimeout(render,0)});
+addEventListener('hashchange',()=>{if(el)el.hidden=true});
 })();
 </script>
 </body>
