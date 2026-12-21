@@ -65,3 +65,13 @@ NAVIGATION UPDATE (20 Dec 2026)
 - Browser Back and Forward are no longer blocked by a history trap.
 - Switching tools records the selected module in the URL history, so Back returns to the previous tool.
 - The fixed Logout button remains available on every screen; Logout clears the local session as before.
+
+
+READABILITY UPDATE (21 Dec 2026)
+- Applied a calm warm-cream background with dark forest text to reduce glare.
+- Increased base text, headings, labels, buttons, inputs, table text and mobile touch targets for easier reading.
+- Standardised contrast for muted text, links, table headers and form placeholders.
+- Made error, warning, information and passed-check panels visually distinct using restrained tinted backgrounds and clear left borders.
+- Increased spacing and improved wrapping on the IV correction tiles and block findings.
+- Added visible keyboard focus indicators and reduced-motion support.
+- No scrutiny rules, calculations, file parsing, upload flows or data-processing logic were intentionally changed.
