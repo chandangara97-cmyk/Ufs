@@ -749,7 +749,7 @@ body.mod #tabs{display:flex!important}body.mod #tabs>button:not(#wb_top){display
 <label class="obq">Search<input id="ob_q" type="search" placeholder="Block, structure or words"></label></div>
 <div class="bar"><button type="button" class="alt" id="ob_clear">Clear filters</button><button type="button" id="ob_csv">Download these (CSV)</button></div>
 <p id="ob_n" aria-live="polite"></p></div><div id="ob_list"></div></section>
-<section id="dash" hidden>
+<section id="dash" hidden><div style="margin:0 0 14px"><button type="button" id="dash_qc">Query correction tool</button> <span id="dash_qc_msg" role="status"></span></div>
  <div class="dash-hero"><div><div class="eyebrow">UFSL · CONTROL CENTRE</div><h2>Scrutiny Dashboard</h2><p>One place to monitor data readiness, scrutiny progress and every correction tool.</p></div><div class="dash-actions"><button type="button" id="dsh_r" class="dash-light">↻ Refresh</button><button type="button" id="dsh_x" class="dash-light">↓ Export summary</button></div></div>
  <div class="card dash-source"><div><b>Current upload session</b><small id="uf_dash_source">Files not loaded</small></div><button type="button" class="alt" id="uf_more">＋ Add / replace files</button></div>
  <div class="card" id="dsh_obs" hidden><div class="bar"><h3 style="margin:0;flex:1">Observers · IV units</h3><span class="sm" id="obs_cnt" style="color:var(--mute)"></span><input id="obs_q" placeholder="Search ID / observer / IV" aria-label="Search observers"></div><p class="sm" style="color:var(--mute);margin:2px 0 8px">Select an IV number to see that observer's blocks, then a block to see its errors and findings.</p><div id="obs_list"></div></div>
@@ -2948,7 +2948,7 @@ window.OBSX={draw,openIV,openBlock};
  const miss=[];if(!counts.portal)miss.push('Portal listing / data files');if(!counts.boundary)miss.push('Boundary schedule file (filename should include boundary / schedule)');if(!counts.shp||!counts.dbf)miss.push('Complete GIS shapefile pairs (.shp + .dbf)');if(!counts.qgis)miss.push('QGIS project (.qgs / .qgz)');
  const resultRows=all.map(f=>({name:f.name,result:'Found'}));if(counts.shp!==counts.dbf)resultRows.push({name:'GIS shapefile pairing',result:'Missing .'+(counts.shp>counts.dbf?'dbf':'shp')+' counterpart for one or more layers'});
  paint(resultRows,miss,counts);$('uf_dash_source').textContent=`${all.length} files scanned · ${portal.length} portal files · ${gis.length} GIS components · ${qgis.length} QGIS projects`;try{window.KMLB&&KMLB.summary()}catch(e){}
- document.body.classList.add('mod');$('intake').hidden=true;$('dash').hidden=false;$('tabs').hidden=false;$('wb').style.display='none';setTab('dash');window.scrollTo({top:0,behavior:'smooth'});window.WM&&WM.show();
+ document.body.classList.add('mod');$('intake').hidden=true;$('dash').hidden=false;$('tabs').hidden=false;$('wb').style.display='none';setTab('dash');window.scrollTo({top:0,behavior:'smooth'});
  }catch(e){$('uf_progress_text').textContent=e.message;paint(all,[],classify(all));}finally{busy=false;if(!$('uf_progress_text').textContent.startsWith('No supported'))$('uf_progress').hidden=true;}}
  ['uf_folder','uf_zip','uf_files'].forEach(id=>$(id).addEventListener('change',e=>{if(e.target.files?.length)handle([...e.target.files]);e.target.value=''}));
  $('uf_reset').onclick=()=>{if(!confirm('Clear this upload session and start again?'))return;location.reload()};$('uf_more').onclick=()=>{document.body.classList.remove('mod');$('intake').hidden=false;$('dash').hidden=true;$('tabs').hidden=true;window.scrollTo({top:0,behavior:'smooth'})};
@@ -3872,5 +3872,6 @@ addEventListener('popstate',()=>{if(el&&!el.hidden)setTimeout(()=>{if(v==='fix')
 addEventListener('hashchange',()=>{if(el)el.hidden=true});
 })();
 </script>
+<script>document.addEventListener('click',e=>{if(!e.target.closest('#dash_qc'))return;window.WM&&WM.show();const w=document.getElementById('wm');document.getElementById('dash_qc_msg').textContent=w&&!w.hidden?'':'Load your survey files first.'});</script>
 </body>
 </html>
