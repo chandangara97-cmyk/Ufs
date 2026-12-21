@@ -1245,7 +1245,7 @@ const LONE=new Set(['temple','mandir','school','gurudwara','masjid','mosque','ch
 const EXCL=/\bex\w{0,3}(?:lud|uld|clu)\w*/i;
 const RW=/\b(road|marg|path|street|lane|rasta|way|highway|bypass)$/i;
 const FEAT=new Set(['nala','khad','forest','jungle','river','vacant','plot','ground','park','drain','tank','bridge','tunnel','cemetery']);
-const SPL=/(\bstarting (?:from|form|at)\b|\bstarting\b|\bbeginning from\b|\bfrom\b|\bform\b|\bmoving\b|\bgoing\b|\bproceeding\b|\bcoming up ?to\b|\bcoming\b|\bup ?to\b|\btowards?\b|\bcovering\b|\bcover\b|\balong\b|\bdownwards?\b|\bupwards?\b|\bdownstairs\b|\bupstairs\b|\bthrough\b|\bvia\b|\bexcluding\b|\bincluding\b|\bthen\b|\bto reach\b|\breaching\b|\buntil\b|\btill\b|\bon the\b|\bon\b|\bwhich\b|\bexcept(?:ing)?\b|\bcrossing\b|\bacross\b|\badjacent to\b|\badjacent\b|\bboth\b|\bexcluded\b|\bincluded\b|\bi\.e\.?|\band\b|\bto\b|[,;.()\[\]:])/i;
+const SPL=/(\bpicks?\s+up\s+(?:from|at)\b|\bpicked\s+up\s+(?:from|at)\b|\bstarts?\s+(?:from|form|at)\b|\bstarting\s+(?:from|form|at)\b|\bbegins?\s+(?:from|at)\b|\bbeginning\s+from\b|\bruns?\s+(?:from|at)\b|\bcommences?\s+(?:from|at)\b|\boriginates?\s+(?:from|at)\b|\bproceeds?\s+from\b|\bfrom\b|\bform\b|\bmoving\b|\bgoing\b|\bproceeding\b|\bfollowing\b|\bcomes?\s+up\s*to\b|\bcoming\b|\bright\s+up\s+to\b|\bup ?to\b|\btowards?\b|\bcovering\b|\bcover\b|\balong\b|\bdownwards?\b|\bupwards?\b|\bdownstairs\b|\bupstairs\b|\bdown\s+the\s+(?:street|road|steps|lane|path)\b|\bthrough\b|\bvia\b|\bexcluding\b|\bincluding\b|\bthen\b|\bto reach\b|\breaching\b|\buntil\b|\btill\b|\bon the\b|\bon\b|\bwhich\b|\bexcept(?:ing)?\b|\bcrossing\b|\bacross\b|\badjacent to\b|\badjacent\b|\bboth\b|\bexcluded\b|\bincluded\b|\bplus\b|\bwithout\b|\bi\.e\.?|\band\b|\bto\b|[,;.()\[\]:])/i;
 function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 const sk=s=>s.replace(/w/g,'v').replace(/[aeiouyh]/g,'').replace(/(.)\1+/g,'$1');
 const tm=(a,b)=>a===b||(a.length>=4&&b.length>=4&&sk(a).length>=3&&sk(a)===sk(b))||(a.length>=5&&b.length>=5&&lev(a,b)<=(a.length>=7?2:1));
@@ -1257,13 +1257,18 @@ const tk=r=>r._t||(r._t=norm([r.name,r.owner,r.lm,r.od,r.house].join(' ')));
 const rdesc=r=>[r.name,r.owner&&'('+r.owner+')',r.house&&'H.No '+r.house].filter(Boolean).join(' ')||'—';
 const blabel=b=>(b.ward?'Ward '+b.ward+' · ':'')+'Block '+b.block+(b.iv?' (IV '+b.iv+')':'');
 function sideInfo(t){t=(t||'').replace(/\s+/g,' ').trim();
-const s=t.match(/(?:starting\s+(?:from|form|at)|beginning\s+from|from|form)\s+(?:the\s+)?(.+?)(?=\s+(?:moving|going|proceeding|towards?|along|covering|downwards?|upwards?|then|on the|on)\b|[,.;]|$)/i);
-const e=[...t.matchAll(/(?:coming\s+up\s*to|up\s*to|till|until|reach(?:ing)?|\bto)\s+(?:the\s+)?(.+?)(?=\s+(?:on the|on|and then|which|where|that|i\.e|up\s*to)\b|[.;]|$)/gi)];
-const c=x=>x?x.replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim().replace(/^(?:the\s+)?(?:h\/o\.?|house of)\s*/i,''):'';
-let st=s&&s[1];
-if(!st){const ix=t.search(/\b(?:coming\s+up\s*to|up\s*to|upto|till|until|reach(?:ing)?|to)\b/i);
-if(ix>0)st=t.slice(0,ix).replace(/^\W*(?:the\s+)?(?:starting|start|beginning)\s*(?:point|from)?\s*(?:is|:)?\s*/i,'').replace(/(?:\s+(?:and|then|moving|going|proceeding))?[\s,;:-]*$/i,'')}
-return{s:c(st),e:c(e.length?e[e.length-1][1]:'')}}
+// Directional lead-ins describe movement, not a landmark. Capture only the
+// place name that follows the lead-in as the start corner candidate.
+const lead=/(?:\bstarts?\s+(?:from|at)|\bstarting\s+(?:from|form|at)|\bbegins?\s+(?:from|at)|\bbeginning\s+from|\bpicks?\s+up\s+(?:from|at)|\bpicked\s+up\s+(?:from|at)|\bruns?\s+(?:from|at)|\bcommences?\s+(?:from|at)|\boriginates?\s+(?:from|at)|\bproceeds?\s+from)\s+(?:the\s+)?/i;
+const stop=/\s+(?:moving|going|proceeding|following|towards?|along|covering|downwards?|upwards?|then|on the|on|down the (?:street|road|steps|lane|path)|right up to|up\s*to|till|until|without|excluding|except(?:ing)?)\b|[,;.]|$/i;
+const c=x=>x?x.replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim().replace(/^(?:the\s+)?(?:h\/o\.?|house of)\s*/i,'').replace(/[\s,;:-]+$/,''):'';
+let st='';const lm=lead.exec(t);
+if(lm){const rest=t.slice(lm.index+lm[0].length),m=stop.exec(rest);st=rest.slice(0,m?m.index:rest.length)}
+else {const ix=t.search(/\b(?:moving|going|proceeding|following|towards?|along|covering|downwards?|upwards?|then|on the|on)\b/i);if(ix>0)st=t.slice(0,ix).replace(/^\W*(?:the\s+)?(?:starting|start|beginning)\s*(?:point|from)?\s*(?:is|:)?\s*/i,'')}
+const ends=[...t.matchAll(/(?:right\s+up\s*to|coming\s+up\s*to|up\s*to|till|until|reach(?:ing)?|ends?\s+at|finishes?\s+at|to)\s+(?:the\s+)?(.+?)(?=\s+(?:on the|on|and then|which|where|that|i\.e|without|excluding|except(?:ing)?)\b|[.;]|$)/gi)];
+let en=ends.length?ends[ends.length-1][1]:'';
+if(!en){const ix=t.search(/\b(?:till|until|right\s+up\s*to|up\s*to)\b/i);if(ix>0)en=t.slice(ix).replace(/^.*?\b(?:till|until|right\s+up\s*to|up\s*to)\s+(?:the\s+)?/i,'').split(/\b(?:without|excluding|except(?:ing)?)\b/i)[0]}
+return{s:c(st),e:c(en)}}
 function candTest(c){const sig=c.ct.filter(t=>!GEN.has(t)),S=sig.length?sig:c.ct;
 return r=>{const rt=tk(r),h=t=>rt.some(u=>tm(t,u));const f=S.filter(h).length/S.length;return (S.length===1?f===1:f>=.6)&&(c.ct.filter(h).length/c.ct.length>=.5||S.length>=3)}}
 function cornerScore(desc,recs){const ct=norm(desc.replace(/\s+(?:near|opposite)\s.*$/i,'')||desc).filter(t=>!STOP.has(t));if(!ct.length)return null;
