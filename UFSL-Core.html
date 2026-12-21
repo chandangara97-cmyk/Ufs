@@ -3657,88 +3657,64 @@ ensure();
 </style>
 <script>
 (()=>{
+let v='grid',cat='',cur=null,note='',el,btn;const log=[];
 const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let v='home',cat='',q='',el,btn;
 const nat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
 const blocks=()=>[...D.blocks.values()].sort((a,b)=>nat(a.ward,b.ward)||nat(a.iv,b.iv)||nat(a.block,b.block));
 const name=b=>'Ward '+E(b.ward)+' · IV '+E(b.iv)+' · Block '+E(b.block);
-const sev=L=>L.some(x=>x.sev==='err')?'err':L.some(x=>x.sev==='warn')?'warn':L.length?'info':'';
-const tile=(attr,cls,title,sub)=>'<button type="button" class="t '+cls+'" '+attr+'><b>'+title+'</b><small>'+sub+'</small></button>';
-/* ---- guided error correction ---- */
-let fs='err',fi=0,note='';const log=[];
 const FIELDS={house:'House number',struct:'Structure name',owner:'Owner name',hhd:'Households',lm:'Landmark',corner:'Corner point',time:'Capture time'};
 const TIPS=[[/household count/i,'Type the number of households as a whole number. Use 0 if nobody lives there.'],[/all empty/i,'Enter at least one: house number, structure name or owner name.'],[/duplicate house/i,'Compare with the other row. Correct the house number if it is a different structure.'],[/landmark/i,'Choose the landmark that matches the structure, or use the suggestion.'],[/corner/i,'Pick the correct corner point (NW, NE, SE or SW). If the field visit did not record it, ask the JSO to check.'],[/time|date/i,'Check the capture time and correct it only from a reliable record.'],[/boundary/i,'Open the block and compare the boundary description with the map.']];
 const tip=m=>(TIPS.find(t=>t[0].test(m))||[0,'Open the block, check the records against the field data, then correct or note it for the JSO.'])[1];
 const queue=()=>blocks().flatMap(b=>{if(!b.res)recheck(b);return BP.collect(b).filter(x=>x.sev===fs).map(x=>({b,x}))});
 function change(b,i,fn){const w=b.rows[i],old={...w};fn(w);Object.keys(FIELDS).forEach(k=>{if(String(old[k]??'')!==String(w[k]??''))log.push([b.town,b.ward,b.iv,b.block,i+1,FIELDS[k],old[k]??'',w[k]??''])});recheck(b)}
-const fixable=()=>blocks().reduce((n,b)=>n+b.res.rI.flat().filter(x=>x.fix).length,0);
-function applyAll(){const n=fixable();if(!n||!confirm('Apply '+n+' suggested fixes (landmark and corner values)? You can check them in the downloaded corrections file.'))return;
-  blocks().forEach(b=>b.rows.forEach((w,i)=>{let g=0,x;while(g++<5&&(x=(b.res.rI[i]||[]).find(y=>y.fix)))change(b,i,()=>x.fix())}));note='Suggested fixes applied.'}
-function download(){save(new Blob([toCsv([['Town','Ward','IV','Block','Row','Field','Old value','New value'],...log])],{type:'text/csv'}),'UFSL_corrections.csv')}
-function fixView(){
-  const Q=queue();if(fi>=Q.length)fi=0;
-  let h='<h2>Fix errors step by step</h2><div class="bar">'+[['err','Errors'],['warn','Warnings']].map(a=>'<button type="button" class="'+(fs===a[0]?'':'alt')+'" data-sev="'+a[0]+'">'+a[1]+'</button>').join('')+'</div>';
-  if(!Q.length)return h+'<p>Nothing left here. Try the other list, or download your corrections.</p>';
-  const{b,x}=Q[fi],w=x.ord<0?null:b.rows[x.ord];
-  h+='<p>Problem '+(fi+1)+' of '+Q.length+'</p><div class="t '+x.sev+'" style="cursor:auto"><small>'+name(b)+' · '+E(x.where)+'</small><b>'+E(x.msg)+'</b><p>What to do: '+E(w?tip(x.msg):'This concerns the whole block. Press Open full block, then Edit rows in editor, to correct the rows concerned.')+'</p></div>';
-  if(w)h+='<div class="g" style="margin:12px 0">'+Object.keys(FIELDS).map(k=>{const o=k==='lm'?LM:k==='corner'?CORN:null,val=w[k]??'';
-    return'<label>'+FIELDS[k]+(o?'<select data-f="'+k+'">'+['',...o,...(val&&!o.includes(val)?[val]:[])].map(y=>'<option value="'+E(y)+'"'+(y===val?' selected':'')+'>'+E(y||'None')+'</option>').join('')+'</select>':'<input data-f="'+k+'" value="'+E(val)+'">')+'</label>'}).join('')+'</div>';
-  return h+'<div class="bar">'+(x.fix?'<button type="button" data-act="sugg">'+E(x.lbl||'Apply suggestion')+'</button>':'')+(w?'<button type="button" data-act="save">Save and check again</button>':'')+'<button type="button" class="alt" data-act="prev">Previous</button><button type="button" class="alt" data-act="skip">Skip</button><button type="button" class="alt" data-k="'+E(b.key)+'">Open full block</button></div>';
-}
-function act(a){const Q=queue(),c=Q[fi];if(a==='skip')fi++;else if(a==='prev')fi=Math.max(0,fi-1);else if(c){const{b,x}=c;
-  if(a==='sugg')change(b,x.ord,()=>x.fix());
-  else change(b,x.ord,w=>el.querySelectorAll('[data-f]').forEach(n=>{const k=n.dataset.f;let v=n.value.trim();if(v===String(w[k]??''))return;if(k==='time')v=fixT(v);if(k==='corner')v=normC(v);w[k]=v}));
-  note=queue().some(y=>y.b===b&&y.x.ord===x.ord&&y.x.msg===x.msg)?'This problem is still there. Change the value, or press Skip.':'Fixed.'}}
-function home(all){const n=s=>all.reduce((t,a)=>t+a.f.filter(x=>x.sev===s).length,0),e=n('err'),w=n('warn'),f=fixable();
-  return'<h2>Your data is loaded. What next?</h2><p>'+e+' errors and '+w+' warnings found in '+all.length+' blocks. Suggested: '+(e?'fix the errors first.':w?'review the warnings.':'your data is clean.')+'</p><div class="g">'
-  +tile('data-go="fix"','err','1. Fix errors step by step','Recommended. One problem at a time, with advice')
-  +tile('data-go="blocks"','info','2. Block-wise correction','Pick a block and see all its problems')
-  +tile('data-go="checks"','info','3. Scrutiny check-wise','Pick a type of check')
-  +(f?tile('data-act="all"','warn','Apply '+f+' suggested fixes','Asks you to confirm first'):'')
-  +(log.length?tile('data-act="dl"','','Download my corrections',log.length+' changes, as CSV'):'')+'</div>'}
-addEventListener('beforeunload',e=>{if(log.length){e.preventDefault();e.returnValue=''}});
+const found=()=>blocks().flatMap(b=>{if(!b.res)recheck(b);return BP.collect(b).filter(x=>x.sev==='err'||x.sev==='warn').map(x=>({b,x}))});
+const tile=(attr,cls,title,sub)=>'<button type="button" class="t '+cls+'" '+attr+'><b>'+title+'</b><small>'+sub+'</small></button>';
+let list=[];
 function render(){
-  const B=blocks();B.forEach(b=>{if(!b.res)recheck(b)});
-  const all=B.map(b=>({b,f:BP.collect(b)}));
-  let h='<div class="bar">'+(v!=='home'?'<button type="button" class="alt" data-go="'+(v==='cat'?'checks':'home')+'">← Back</button>':'')+'<button type="button" class="alt" data-go="close">Open dashboard</button></div>';
+  const F=found();let h='';
+  if(v!=='grid')h+='<div class="bar"><button type="button" class="alt" data-go="'+(v==='fix'?'list':'grid')+'">← Back</button></div>';
   if(note){h+='<p role="status"><b>'+note+'</b></p>';note=''}
-  if(v==='home')h+=home(all);
-  if(v==='fix')h+=fixView();
-  if(v==='blocks'){
-    h+='<h2>Block-wise correction</h2><p><input id="wm_q" placeholder="Search ward, IV, block or observer" value="'+E(q)+'"></p><div class="g">';
-    all.forEach(({b,f})=>{h+=tile('data-k="'+E(b.key)+'" data-s="'+E((name(b)+' '+(b.obs||'')).toLowerCase())+'"',sev(f),name(b),b.res.err+' errors · '+b.res.warn+' warnings<br>'+E(b.obs||''))});
-    h+='</div>';
+  if(v==='grid'){
+    h+='<div class="g">';
+    BP.ORDER.forEach(id=>{const L=F.filter(y=>y.x.cat===id);if(!L.length)return;const e=L.filter(y=>y.x.sev==='err').length;
+      h+=tile('data-cat="'+id+'"',e?'err':'warn',E(BP.TITLE[id]),e+' errors · '+(L.length-e)+' warnings')});
+    h+='</div>'+(F.length?'':'<p>No errors found.</p>');
+    h+='<div class="g" style="margin-top:20px">'+tile('data-tool="sg"','info','Generate schedules','Schedule generator')+tile('data-tool="uc"','info','UFS to CSV','Make CSV files')+tile('data-tool="cv"','info','Convert and export','Other export formats')+'</div>';
+    if(log.length)h+='<p><button type="button" class="alt" data-go="dl">Download corrections ('+log.length+')</button></p>';
   }
-  if(v==='checks'){
-    h+='<h2>Scrutiny check-wise</h2><div class="g">';
-    BP.ORDER.forEach(id=>{const f=all.flatMap(x=>x.f.filter(y=>y.cat===id)),n=all.filter(x=>x.f.some(y=>y.cat===id)).length;
-      h+=tile('data-cat="'+id+'"',sev(f),E(BP.TITLE[id]),f.length?f.length+' findings in '+n+' blocks':'No findings')});
-    h+='</div>';
+  if(v==='list'){
+    list=F.filter(y=>y.x.cat===cat).sort((a,c)=>(a.x.sev==='err'?0:1)-(c.x.sev==='err'?0:1));
+    h+='<h2>'+E(BP.TITLE[cat])+'</h2><div class="g" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">'+list.map((y,i)=>tile('data-i="'+i+'"',y.x.sev,E(y.x.msg),name(y.b)+'<br>'+E(y.x.where))).join('')+'</div>'+(list.length?'':'<p>All cleared.</p>');
   }
-  if(v==='cat'){
-    h+='<h2>'+E(BP.TITLE[cat])+'</h2>';let any=0;
-    all.forEach(({b,f})=>{const L=f.filter(x=>x.cat===cat);if(!L.length)return;any=1;
-      h+='<h3>'+name(b)+'</h3><div class="g" style="grid-template-columns:1fr">'+L.map(x=>tile('data-k="'+E(b.key)+'"',x.sev,E(x.msg),E(x.where))).join('')+'</div>'});
-    if(!any)h+='<p>No findings for this check.</p>';
+  if(v==='fix'){
+    const{b,x}=cur,w=x.ord<0?null:b.rows[x.ord];
+    h+='<div class="t '+x.sev+'" style="cursor:auto"><small>'+name(b)+' · '+E(x.where)+'</small><b>'+E(x.msg)+'</b></div>';
+    if(w)h+='<div class="g" style="margin:12px 0">'+Object.keys(FIELDS).map(k=>{const o=k==='lm'?LM:k==='corner'?CORN:null,val=w[k]??'';
+      return'<label>'+FIELDS[k]+(o?'<select data-f="'+k+'">'+['',...o,...(val&&!o.includes(val)?[val]:[])].map(y=>'<option value="'+E(y)+'"'+(y===val?' selected':'')+'>'+E(y||'None')+'</option>').join('')+'</select>':'<input data-f="'+k+'" value="'+E(val)+'">')+'</label>'}).join('')+'</div>';
+    h+='<div class="bar" style="margin-top:12px">'+(x.fix?'<button type="button" data-go="sugg">'+E(x.lbl||'Apply suggestion')+'</button>':'')+(w?'<button type="button" data-go="save">Save</button>':'')+'<button type="button" class="alt" data-go="block">Open block</button></div>';
   }
-  el.firstChild.innerHTML=h;filter();
+  el.firstChild.innerHTML=h;
 }
-function filter(){if(v==='blocks')el.querySelectorAll('[data-s]').forEach(t=>t.hidden=!t.dataset.s.includes(q.toLowerCase()))}
+function correct(sugg){const{b,x}=cur;
+  if(sugg)change(b,x.ord,()=>x.fix());
+  else change(b,x.ord,w=>el.querySelectorAll('[data-f]').forEach(n=>{const k=n.dataset.f;let t=n.value.trim();if(t===String(w[k]??''))return;if(k==='time')t=fixT(t);if(k==='corner')t=normC(t);w[k]=t}));
+  const left=BP.collect(b).find(y=>y.ord===x.ord&&y.msg===x.msg);
+  if(left){cur.x=left;note='Still showing. Change the value.'}else{v='list';note='Fixed.'}}
 function ensure(){if(el)return;
   el=document.createElement('div');el.id='wm';el.hidden=true;el.innerHTML='<div class="in"></div>';document.body.appendChild(el);
-  el.addEventListener('input',e=>{if(e.target.id==='wm_q'){q=e.target.value;filter()}});
-  el.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
-    if(t.dataset.sev){fs=t.dataset.sev;fi=0;render();return}
-    if(t.dataset.act){const a=t.dataset.act;if(a==='all')applyAll();else if(a==='dl')download();else act(a);render();return}
-    if(t.dataset.k){const list=[...new Set([...el.querySelectorAll('[data-k]:not([hidden])')].map(x=>x.dataset.k))];BP.open(t.dataset.k,{list,backLabel:'← Back'});return}
-    if(t.dataset.cat){cat=t.dataset.cat;v='cat'}else if(t.dataset.go==='close'){el.hidden=true;return}else v=t.dataset.go;
+  btn=document.createElement('button');btn.type='button';btn.id='wm_btn';btn.textContent='Error grid';btn.onclick=()=>{v='grid';el.hidden=false;render()};document.body.appendChild(btn);
+  el.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const g=t.dataset.go;
+    if(t.dataset.tool){el.hidden=true;const h='#tool='+t.dataset.tool;if(location.hash===h)setTab(t.dataset.tool);else location.hash=h;return}
+    if(g==='dl'){save(new Blob([toCsv([['Town','Ward','IV','Block','Row','Field','Old value','New value'],...log])],{type:'text/csv'}),'UFSL_corrections.csv');return}
+    if(g==='block'){BP.open(cur.b.key,{list:[cur.b.key],backLabel:'← Back'});return}
+    if(t.dataset.cat){cat=t.dataset.cat;v='list'}else if(t.dataset.i){cur=list[+t.dataset.i];v='fix'}else if(g==='sugg'||g==='save')correct(g==='sugg');else v=g;
     render();el.scrollTop=0});
 }
-window.WM={show(){if(!D.blocks.size)return;ensure();v='home';q='';el.hidden=false;render();
-  if(!btn){btn=document.createElement('button');btn.type='button';btn.id='wm_btn';btn.textContent='Fix and check menu';btn.onclick=()=>WM.show();document.body.appendChild(btn)}}};
-/* refresh after a block is closed; hide when moving to the editor or another page */
+window.WM={show(){if(!D.blocks.size)return;ensure();v='grid';el.hidden=false;render()}};
+addEventListener('beforeunload',e=>{if(log.length){e.preventDefault();e.returnValue=''}});
 document.addEventListener('click',e=>{if(el&&e.target.closest('#bp [data-a="edit"]'))el.hidden=true},true);
-addEventListener('popstate',()=>{if(el&&!el.hidden)setTimeout(render,0)});
+/* a block page closed: its rows may have changed */
+addEventListener('popstate',()=>{if(el&&!el.hidden)setTimeout(()=>{if(v==='fix')v='list';render()},0)});
 addEventListener('hashchange',()=>{if(el)el.hidden=true});
 })();
 </script>
