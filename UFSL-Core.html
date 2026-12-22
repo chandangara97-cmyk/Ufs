@@ -2123,7 +2123,7 @@ const more=document.createElement('div');more.id='wb_more';more.innerHTML='<span
 const title=document.createElement('span');title.id='wb_title';nav.appendChild(title);
 $i('wb_top').textContent='← Workbench';
 const open=(k,name)=>{nav.hidden=false;document.body.classList.add('mod');title.textContent=name;setTab(k);scrollTo(0,0)};
-const home=()=>{document.body.classList.remove('mod');scrollTo(0,0)};
+const home=()=>{if(wb.hidden){location.hash='#tool=dash';return}document.body.classList.remove('mod');scrollTo(0,0)};
 $i('wb_top').onclick=home;
 wb.addEventListener('click',e=>{const t=e.target.closest('.wt>button'),m=e.target.closest('[data-m]');
  if(t){const c=t.parentNode,k=c.dataset.w;if(!D.blocks.size&&!['bn','gis','sg','manual-scrutiny'].includes(k)){d.open=true;return}e.stopImmediatePropagation();open(k,c.querySelector('h3').textContent)}
@@ -2753,6 +2753,8 @@ new MutationObserver(fix).observe(L,{attributes:true,attributeFilter:['style']})
    let raw=(location.hash.match(/(?:^#|&)tool=([^&]+)/)||[])[1]||'intake';
    let page='intake';try{raw=decodeURIComponent(raw);if(allowed.has(raw))page=raw}catch(e){}
    const intake=document.getElementById('intake'),wb=document.getElementById('wb'),tabs=document.getElementById('tabs');const routeError=document.getElementById('ufsl-route-error');if(routeError)routeError.hidden=true;
+   // module sections are hidden by CSS unless body has 'mod', so set it on every route
+   if(page!=='intake')document.body.classList.add('mod');
    if(page==='intake'){
      try{window.IVL&&IVL.route('intake')}catch(e){}
      if(intake){intake.hidden=false;intake.style.display='block'}
