@@ -1,0 +1,5 @@
+{
+  "name": "UFSL Scrutiny Pro",
+  "description": "Upload and scan portal and QGIS project files across all UFSL scrutiny modules.",
+  "requestFramePermissions": []
+}
