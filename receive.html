@@ -12,6 +12,7 @@ addEventListener('message',async e=>{
   if(page.includes('data-goatcounter=')){msg.textContent='Stopped: remove the GoatCounter script line from UFSL-Core.html first.';return}
   core.onload=()=>{
     const w=core.contentWindow;
+    w.document.getElementById('lp_off')?.click();
     w.routeFiles(e.data.files.map(f=>new w.File([f.text],f.name)));
     msg.textContent=e.data.count+' listing records and '+(e.data.files.length-1)+' boundary files received at '+new Date().toLocaleTimeString()+'. Checks started.';
   };
