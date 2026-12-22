@@ -2775,6 +2775,7 @@ new MutationObserver(fix).observe(L,{attributes:true,attributeFilter:['style']})
  function activate(){
    let raw=(location.hash.match(/(?:^#|&)tool=([^&]+)/)||[])[1]||'intake';
    let page='intake';try{raw=decodeURIComponent(raw);if(allowed.has(raw))page=raw}catch(e){}
+   document.body.classList.toggle('mod',page!=='intake'); // tool sections only show when body has .mod
    const intake=document.getElementById('intake'),wb=document.getElementById('wb'),tabs=document.getElementById('tabs');const routeError=document.getElementById('ufsl-route-error');if(routeError)routeError.hidden=true;
    if(page==='intake'){
      try{window.IVL&&IVL.route('intake')}catch(e){}
@@ -3653,5 +3654,38 @@ addEventListener('hashchange',()=>{if(el)el.hidden=true});
 })();
 </script>
 <script>document.addEventListener('click',e=>{if(!e.target.closest('#dash_qc'))return;window.WM&&WM.show();const w=document.getElementById('wm');document.getElementById('dash_qc_msg').textContent=w&&!w.hidden?'':'Load your survey files first.'});</script>
+<style id="ufsl-light-theme">
+html:root{color-scheme:light;--bg:#f5f8fb;--card:#fff;--ink:#16232f;--mute:#566575;--line:#d5dfe8;--ok:#0b7261;--err:#b3261e;--warn:#8a5a00;--info:#1b62a5;--nav:#fff;--accent:#0f7a68;--accent-soft:#e2f3ef;--on-accent:#fff;--ro:#eef3f7}
+html{background:#f5f8fb!important}html:before,html body:before{display:none!important}
+html body{background:#f5f8fb!important;color:var(--ink)}
+html body .vnav,html body .ufsl-page-nav,html body .tabs,html body #tabs{background:#fff!important;border-color:var(--line)!important;box-shadow:0 2px 10px rgba(20,50,80,.08)!important}
+html body .vnav :is(a,.brand,.tg),html body .ufsl-page-nav a{color:#24384a!important}
+html body .ufsl-page-nav a.active{background:#cfeee7!important}
+html body .ufsl-page-nav strong,html body .eyebrow{color:#0f7a68!important}
+html body :is(main h1,main h2,main h3,main h4,#landing h1,#landing h2,#landing h3){color:var(--ink)!important}
+html body :is(.card,.fb,.readiness-panel,.upload-card,.intake-hero,.wt,#ob_list details,#dash,#drop){background:#fff!important;color:var(--ink)!important;border-color:var(--line)!important;box-shadow:0 3px 12px rgba(20,50,80,.07)!important}
+html body :is(.card,.fb,.upload-card,.intake-hero,.wt,#drop) :is(p,small,label){color:var(--mute)!important}
+html body :is(input,select,textarea){background:#fff!important;color:var(--ink)!important;border-color:#b9c8d6!important}
+html body #ufsl_ep .ep,html body #ufsl_ivm .bx{background:#fff!important;color:var(--ink)}
+html body :is(#ufsl_ep,#ufsl_ivm) :is(h2,b,.nm){color:var(--ink)!important}
+html body :is(#ufsl_ep,#ufsl_ivm) :is(p,span,.tw){color:var(--mute)!important}
+html body #ufsl_ep .it,html body .ivp :is(.row,.pl,.sum span){background:#f3f7fa!important;border-color:var(--line)!important}
+html body .ivp .e{color:var(--err)!important}html body .ivp .w{color:var(--warn)!important}
+html body #dash .dash-hero{background:#e2f3ef!important;color:var(--ink)!important}
+html body #dash .dash-hero :is(h2,p){color:var(--ink)!important}
+html body button.alt:not(:disabled),html body #tabs>button#wb_top{background:#eef4f8!important;color:#16232f!important;border-color:#b9c8d6!important}
+html body .ivp .ch button,html body :is(#ufsl_ep,#ufsl_ivm) :is(.x,.xx){background:#eef4f8!important;color:var(--ink)!important}
+html body #ldr,html body #landing{background:#f5f8fb!important;color:var(--ink)!important}
+html body #ufsl_ep,html body #ufsl_ivm{background:rgba(220,230,238,.85)!important}
+html body th{background:#e6eef4!important;color:var(--ink)!important}
+html body :is(td,summary,label,.pill,b:not(button b):not(.err):not(.warn):not(.info)){color:var(--ink)!important}
+html body b.err{color:var(--err)!important}html body b.warn{color:var(--warn)!important}html body b.info{color:var(--info)!important}
+html body :is(.eyebrow,.eb,.upload-icon){color:#0f7a68!important}
+html body :is(.chip,#dash span:not(button span)){color:var(--ink)!important}
+html body .chip,html body #dash :is(span,i):not(button *){background-color:#eef4f8!important}
+html body #ldr *{color:var(--ink)!important}
+html body #dsh_tools i{background:#e2f3ef!important;color:#0f7a68!important}
+html body main .intake-hero .eyebrow,html body #intake .eyebrow{color:#0f7a68!important}
+</style>
 </body>
 </html>
