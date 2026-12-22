@@ -375,7 +375,7 @@ body.mod #tabs{display:flex!important}body.mod #tabs>button:not(#wb_top){display
 <div class="dz" id="sg_drop">Drop or choose extra files here</div><input id="sg_fi" type="file" multiple hidden>
 <div id="sg_files" style="margin-top:10px"></div>
 <div class="bar"><button class="alt" id="sg_clr">Clear schedule data</button></div></div>
-<div class="c"><h2>Officer details and dates <span class="m">(not in the portal data; saved in this browser)</span></h2>
+<div class="c"><h2>Officer details and dates <span class="m">(applies to every IV unit unless changed below; saved in this browser)</span></h2>
 <div class="g">
 <div><label>Inspecting Officer</label><input id="sg_c_insp"></div><div><label>Name of Scrutinizer</label><input id="sg_c_scr"></div>
 <div><label>Name of concerned SSO</label><input id="sg_c_sso"></div><div><label>Name of SSOC (SSO Coordinator)</label><input id="sg_c_ssoc"></div>
@@ -383,6 +383,8 @@ body.mod #tabs{display:flex!important}body.mod #tabs>button:not(#wb_top){display
 <div><label>Date of Dispatch (dd/mm/yyyy)</label><input id="sg_c_ddis"></div><div><label>Frame Code</label><input id="sg_c_frame"></div>
 <div><label>Town population, Census 2011</label><input id="sg_c_pop"></div><div><label>Town households, Census 2011</label><input id="sg_c_chh"></div>
 </div></div>
+<div class="c"><h2>IV unit wise: inspection and scrutiny <span class="m" id="sg_ivsum"></span></h2>
+<div id="sg_ivs"><span class="m">Load the portal files to see the IV units.</span></div></div>
 <div class="c"><h2>What to generate</h2>
 <div id="sg_types"><label class="chk"><input type="checkbox" data-t="TS" checked> Town (TS)</label><label class="chk"><input type="checkbox" data-t="BS" checked> Block (BS)</label><label class="chk"><input type="checkbox" data-t="IVS" checked> IV Unit (IVS)</label><label class="chk"><input type="checkbox" data-t="WS" checked> Ward</label><label class="chk"><input type="checkbox" data-t="LS" checked> Listing (LS)</label></div>
 <div style="margin-top:6px"><span class="m">Use records with status:</span> <span id="sg_stat"></span></div></div>
@@ -1618,17 +1620,20 @@ function buildBS(M,cfg){
     [10,12,12,12,16,16,22,22,22,22,22,18,40]);
   return wb}
 
-function fieldOps(sc,cfg){
-  return[['Name',sc.jso,cfg.insp],['Date of Field Work -Commencement',fmtD(sc.min),cfg.dinsp],
-    ['Date of Field Work -Completion',fmtD(sc.max),cfg.dinsp],['Name of Scrutinizer',cfg.scr],
-    ['Date of Scrutiny',cfg.dscr],['Remarks (if Any)',''],['Name of the Concerned SSO ',cfg.sso]]}
+function fieldOps(sc,cfg,nos){
+  const o=nos.map(n=>(cfg.iv&&cfg.iv[n])||{});
+  const v=k=>[...new Set(o.map(x=>x[k]||cfg[k]).filter(Boolean))].join(', ');
+  const own=k=>[...new Set(o.map(x=>x[k]).filter(Boolean))].join(', ');
+  return[['Name',sc.jso||own('jso'),v('insp')],['Date of Field Work -Commencement',sc.min?fmtD(sc.min):own('from'),v('dinsp')],
+    ['Date of Field Work -Completion',sc.max?fmtD(sc.max):own('to'),v('dinsp')],['Name of Scrutinizer',v('scr')],
+    ['Date of Scrutiny',v('dscr')],['Remarks (if Any)',''],['Name of the Concerned SSO ',cfg.sso]]}
 
 function buildIVS(M,cfg,iv){
   const wb=new ExcelJS.Workbook(),T=M.T;
   kv(wb,'Block1','Investigator Unit Schedule','Block1:Identification of Investigator Unit',['SI.No','Item','Name as per Census 2011','Present Name (if Changed)'],
     [['State/U.T',T.state],['District',T.district],['Town/City',T.town],['Investigator Unit No',iv.no],
      ['Total No.of Wards(if applicable) ',iv.wards.length],['Total No.of blocks',iv.blocks.length],['Total No.of Households in the IV Unit',iv.hh]],KVW);
-  kv(wb,'Block2','Investigator Unit Schedule','Block2:Particulars of Field Operations',['SI.No','Item','JSO/Field Investigator','Inspecting Officer'],fieldOps(iv,cfg),KVW);
+  kv(wb,'Block2','Investigator Unit Schedule','Block2:Particulars of Field Operations',['SI.No','Item','JSO/Field Investigator','Inspecting Officer'],fieldOps(iv,cfg,[iv.no]),KVW);
   table(wb,'Block3','Investigator Unit Schedule','Block3:Description of Block boundaries',
     ['Block No','North','East','South','West','No.of Household',...AUXH,'Ward No','Remarks (if any)'],
     iv.blocks.map(b=>[b.block,wtxt(b.N),wtxt(b.E),wtxt(b.S),wtxt(b.W),b.hh,...bAreaRow(b),b.ward,rem(b)]),
@@ -1640,7 +1645,7 @@ function buildWard(M,cfg,w){
   kv(wb,'Block1','Ward Schedule','Block1:Identification of Ward',['SI.No','Item','Name as per Census 2011','Present Name (if Changed)'],
     [['State/U.T',T.state],['District',T.district],['Town/City',T.town],['Ward No',w.no],
      ['Total No.of Investigator Units(if applicable)',w.ivs.length],['Total No.of blocks',w.blocks.length],['Total No.of Households in the Ward',w.hh]],KVW);
-  kv(wb,'Block2','Ward Schedule','Block2:Particulars of Field Operations',['SI.No','Item','JSO/Field Investigator','Inspecting Officer'],fieldOps(w,cfg),KVW);
+  kv(wb,'Block2','Ward Schedule','Block2:Particulars of Field Operations',['SI.No','Item','JSO/Field Investigator','Inspecting Officer'],fieldOps(w,cfg,w.ivs),KVW);
   table(wb,'Block3','Ward Schedule','Block3:Description of Block boundaries'+CODES,
     ['Block No','North','East','South','West','No.of Household',...AUXH,'IVUnit No','Remarks (if any)'],
     w.blocks.map(b=>[b.block,wtxt(b.N),wtxt(b.E),wtxt(b.S),wtxt(b.W),b.hh,...bAreaRow(b),b.iv,rem(b)]),
@@ -1700,15 +1705,32 @@ let loaded=[],seen=new Set(),off=new Set(),allStatuses=new Map(),M=null,q=Promis
 const LABEL={listing:'Listing',blockboundary:'Block boundary',wardboundary:'Ward boundary',ivunitboundary:'IV unit boundary',townboundary:'Town boundary',bs:'Block Schedule (household counts)'};
 const KEY={listing:'listing',blockboundary:'block',wardboundary:'ward',ivunitboundary:'iv',townboundary:'town'};
 const CF={insp:'c_insp',scr:'c_scr',sso:'c_sso',ssoc:'c_ssoc',dscr:'c_dscr',dinsp:'c_dinsp',ddis:'c_ddis',frame:'c_frame',pop:'c_pop',chh:'c_chh'};
-const DEF={insp:'Santosh Kumar',scr:'Santosh Kumar',sso:'Santosh Kumar',ssoc:'Santosh Kumar',dscr:Core.fmtD(new Date()),dinsp:'',ddis:'',frame:'19',pop:'169578',chh:'46306'};
+const DEF={insp:'',scr:'',sso:'',ssoc:'',dscr:'',dinsp:'',ddis:'',frame:'19',pop:'169578',chh:'46306'};
 let saved={};try{saved=JSON.parse(localStorage.getItem('ufsSchedCfg')||'{}')}catch(e){}
 for(const k in CF)$(CF[k]).value=saved[k]!==undefined?saved[k]:DEF[k];
 const statuses=()=>new Set([...allStatuses.keys()].filter(s=>!off.has(s)));
 function cfg(){const c={};for(const k in CF)c[k]=$(CF[k]).value.trim();
   try{localStorage.setItem('ufsSchedCfg',JSON.stringify(c))}catch(e){}
-  const n=x=>/^\d+$/.test(x)?+x:x;c.pop=n(c.pop);c.chh=n(c.chh);c.statuses=statuses();return c}
+  const n=x=>/^\d+$/.test(x)?+x:x;c.pop=n(c.pop);c.chh=n(c.chh);c.statuses=statuses();c.iv={};if(M)M.ivs.forEach(i=>c.iv[i.no]=ivSaved[ivKey(i.no)]||{});return c}
 const types=()=>{const t={};document.querySelectorAll('#sg_types input').forEach(i=>t[i.dataset.t]=i.checked);return t};
 const E=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let ivSaved={};try{ivSaved=JSON.parse(localStorage.getItem('ufsSchedIV')||'{}')}catch(e){}
+const ivKey=n=>[M.T.district,M.T.town,n].join('|');
+const ASK=[['insp','Inspecting officer'],['dinsp','Date of inspection'],['scr','Scrutinizer'],['dscr','Date of scrutiny']];
+function ivStatus(){let n=0;$('ivs').querySelectorAll('input').forEach(i=>{const k=i.dataset.k,c=$('c_'+k),common=c?c.value.trim():'';
+    i.placeholder=common||(["dinsp","dscr","from","to"].includes(k)?"dd/mm/yyyy":"Not entered");
+    const miss=!i.value.trim()&&!common;if(miss)n++;i.style.borderColor=miss?'#d97706':''});
+  $('ivsum').textContent=n?n+' detail(s) still missing':'All details filled'}
+function drawIVs(){const box=$('ivs');box.innerHTML='';
+  M.ivs.forEach(iv=>{const key=ivKey(iv.no),o=ivSaved[key]||{},d=document.createElement('div');
+    const have=[iv.jso&&'JSO: '+iv.jso,iv.min&&'Field work: '+Core.fmtD(iv.min)+' to '+Core.fmtD(iv.max),iv.blocks.length+' blocks',iv.hh+' households'].filter(Boolean);
+    const ask=[...(iv.jso?[]:[['jso','JSO / Field Investigator']]),...(iv.min?[]:[['from','Field work from'],['to','Field work to']]),...ASK];
+    d.style.marginBottom='14px';
+    d.innerHTML='<b>IV unit '+iv.no+'</b> <span class="m">'+E(have.join(' | '))+'</span><div class="g">'+ask.map(([k,l])=>'<div><label>'+l+'</label><input data-k="'+k+'"></div>').join('')+'</div>';
+    d.querySelectorAll('input').forEach(i=>{i.value=o[i.dataset.k]||'';i.oninput=()=>{(ivSaved[key]=ivSaved[key]||{})[i.dataset.k]=i.value.trim();
+      try{localStorage.setItem('ufsSchedIV',JSON.stringify(ivSaved))}catch(e){}ivStatus()}});
+    box.appendChild(d)});
+  ivStatus()}
 function drawStat(){const el=$('stat');el.innerHTML='';
   for(const[s,n]of allStatuses){const l=document.createElement('label');l.className='chk';
     l.innerHTML='<input type="checkbox" '+(off.has(s)?'':'checked')+'> '+E(s||'(blank)')+' <span class="m">('+n+')</span>';
@@ -1720,8 +1742,9 @@ function drawFiles(){
   $('files').innerHTML=loaded.length?'<table><tr><th>File</th><th>Used as</th><th>Records</th></tr>'+
    loaded.map(f=>'<tr><td>'+E(f.name)+'</td><td><span class="tag">'+E(f.label)+'</span></td><td>'+f.n+'</td></tr>').join('')+'</table>':'<span class="m">No files yet. Drop the portal files at the top of the page or here.</span>'}
 function refresh(){
-  if(!data.block.length&&!data.listing.length){$('go').disabled=true;$('plan').textContent='Load at least the block boundary or the listing file.';$('wcard').hidden=true;return}
+  if(!data.block.length&&!data.listing.length){$('ivs').innerHTML='<span class="m">Load the portal files to see the IV units.</span>';$('ivsum').textContent='';$('go').disabled=true;$('plan').textContent='Load at least the block boundary or the listing file.';$('wcard').hidden=true;return}
   try{M=Core.build(data,cfg())}catch(e){$('plan').textContent='Error: '+e.message;console.error(e);return}
+  drawIVs();
   const t=types();
   $('plan').textContent='Will create: '+[t.TS&&'1 Town',t.BS&&'1 Block',t.IVS&&M.ivs.length+' IV unit',t.WS&&M.wards.length+' Ward',t.LS&&M.ls.length+' Listing'].filter(Boolean).join(' · ')+' schedules';
   $('go').disabled=false;$('wcard').hidden=!M.warn.length;
@@ -2123,7 +2146,7 @@ const more=document.createElement('div');more.id='wb_more';more.innerHTML='<span
 const title=document.createElement('span');title.id='wb_title';nav.appendChild(title);
 $i('wb_top').textContent='← Workbench';
 const open=(k,name)=>{nav.hidden=false;document.body.classList.add('mod');title.textContent=name;setTab(k);scrollTo(0,0)};
-const home=()=>{if(wb.hidden){location.hash='#tool=dash';return}document.body.classList.remove('mod');scrollTo(0,0)};
+const home=()=>{document.body.classList.remove('mod');scrollTo(0,0)};
 $i('wb_top').onclick=home;
 wb.addEventListener('click',e=>{const t=e.target.closest('.wt>button'),m=e.target.closest('[data-m]');
  if(t){const c=t.parentNode,k=c.dataset.w;if(!D.blocks.size&&!['bn','gis','sg','manual-scrutiny'].includes(k)){d.open=true;return}e.stopImmediatePropagation();open(k,c.querySelector('h3').textContent)}
@@ -2753,8 +2776,6 @@ new MutationObserver(fix).observe(L,{attributes:true,attributeFilter:['style']})
    let raw=(location.hash.match(/(?:^#|&)tool=([^&]+)/)||[])[1]||'intake';
    let page='intake';try{raw=decodeURIComponent(raw);if(allowed.has(raw))page=raw}catch(e){}
    const intake=document.getElementById('intake'),wb=document.getElementById('wb'),tabs=document.getElementById('tabs');const routeError=document.getElementById('ufsl-route-error');if(routeError)routeError.hidden=true;
-   // module sections are hidden by CSS unless body has 'mod', so set it on every route
-   if(page!=='intake')document.body.classList.add('mod');
    if(page==='intake'){
      try{window.IVL&&IVL.route('intake')}catch(e){}
      if(intake){intake.hidden=false;intake.style.display='block'}
