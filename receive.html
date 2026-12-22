@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UFSL receive and scrutinise</title>
+<style>:root{color-scheme:light dark}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}p{margin:0;padding:.6rem}iframe{border:0;width:100%;height:90vh}</style></head>
+<body><p id="msg" role="status">Waiting for records from your dashboard.</p><iframe id="core" title="UFSL checks"></iframe>
+<script>
+const FROM='http://127.0.0.1:8090';
+const msg=document.getElementById('msg'),core=document.getElementById('core');
+addEventListener('message',async e=>{
+  if(e.origin!==FROM||e.source!==window.opener||!Array.isArray(e.data?.files)) return;
+  const page=await(await fetch('UFSL-Core.html',{cache:'no-cache'})).text();
+  if(page.includes('data-goatcounter=')){msg.textContent='Stopped: remove the GoatCounter script line from UFSL-Core.html first.';return}
+  core.onload=()=>{
+    const w=core.contentWindow;
+    w.routeFiles(e.data.files.map(f=>new w.File([f.text],f.name)));
+    msg.textContent=e.data.count+' listing records and '+(e.data.files.length-1)+' boundary files received at '+new Date().toLocaleTimeString()+'. Checks started.';
+  };
+  core.src='UFSL-Core.html?t='+Date.now()+'#tool=intake';
+});
+if(window.opener) window.opener.postMessage('ufsl-ready',FROM);
+else msg.textContent='Open this page using the send button on your dashboard.';
+</script></body></html>
