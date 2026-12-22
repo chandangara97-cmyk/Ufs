@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UFSL scrutiny workspace</title>
+<style>
+:root{color-scheme:light dark}body{margin:0;padding:.6rem;font:16px/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}
+h1{font-size:1.3rem;margin:0}label{display:block;margin:.4rem 0;padding:.5rem;border:1px solid GrayText;border-radius:6px}
+input{display:block;width:100%}nav{display:flex;gap:.4rem;flex-wrap:wrap;margin:.5rem 0}
+button{flex:1;font:inherit;padding:.6rem;border:0;border-radius:6px;background:#0b5c78;color:#fff}button:disabled{opacity:.5}
+iframe{border:0;width:100%;height:85vh}
+</style></head>
+<body>
+<h1>UFSL scrutiny workspace</h1>
+<p id="msg" role="status">Loading the checks…</p>
+<label>1. Listing (portal CSV or Excel)<input type="file" multiple accept=".csv,.xls,.xlsx,.html,.htm"></label>
+<label>2. Boundary files: town, IV, ward, block<input type="file" multiple accept=".csv,.xls,.xlsx,.html,.htm"></label>
+<label>3. GIS or QGIS files, if you have them<input type="file" multiple></label>
+<nav>
+<button data-go="ob" disabled>Show queries</button>
+<button data-go="sg" disabled>Generate schedules</button>
+<button data-go="intake" disabled>Files read</button>
+</nav>
+<iframe id="core" title="UFSL engine"></iframe>
+<script>
+const FROM='http://127.0.0.1:8090';
+const $=s=>document.querySelector(s),msg=$('#msg'),core=$('#core');
+let ready,loaded=false;
+function load(){
+  return ready=(async()=>{
+    const res=await fetch('UFSL-Core.html',{cache:'no-cache'});
+    const page=res.ok?await res.text():'';
+    if(!page) throw Error('UFSL-Core.html is missing from this site.');
+    if(page.includes('data-goatcounter=')) throw Error('Stopped: remove the GoatCounter script line from UFSL-Core.html first.');
+    await new Promise(ok=>{core.onload=ok;core.src='UFSL-Core.html?t='+Date.now()+'#tool=intake'});
+  })();
+}
+const go=tool=>core.contentWindow.location.hash='tool='+tool;
+async function add(files){
+  await ready;
+  const w=core.contentWindow;
+  go('intake');
+  w.routeFiles(files.map(f=>new w.File([f.data],f.name)));
+  loaded=true;
+  document.querySelectorAll('button').forEach(b=>b.disabled=false);
+}
+const fail=e=>msg.textContent=e.message;
+document.querySelectorAll('input').forEach(i=>i.onchange=()=>{
+  if(!i.files.length) return;
+  add([...i.files].map(f=>({data:f,name:f.name}))).then(()=>msg.textContent=i.files.length+' file(s) added. Check "Files read" before using the queries.').catch(fail);
+});
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{go(b.dataset.go);core.scrollIntoView()});
+addEventListener('message',async e=>{
+  if(e.origin!==FROM||e.source!==window.opener||!Array.isArray(e.data?.files)) return;
+  try{
+    await ready;
+    if(loaded){await load();loaded=false} // fresh engine, so an update never doubles records
+    await add(e.data.files.map(f=>({data:f.text,name:f.name})));
+    msg.textContent=e.data.count+' listing records and '+(e.data.files.length-1)+' boundary files received at '+new Date().toLocaleTimeString()+'.';
+  }catch(err){fail(err)}
+});
+load().then(()=>{
+  msg.textContent='Add your files, or send them from the dashboard.';
+  if(window.opener) window.opener.postMessage('ufsl-ready',FROM);
+}).catch(fail);
+</script></body></html>
