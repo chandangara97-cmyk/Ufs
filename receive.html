@@ -6,7 +6,7 @@
 h1{font-size:1.3rem;margin:0}label{display:block;margin:.4rem 0;padding:.5rem;border:1px solid GrayText;border-radius:6px}
 input{display:block;width:100%}nav{display:flex;gap:.4rem;flex-wrap:wrap;margin:.5rem 0}
 button{flex:1;font:inherit;padding:.6rem;border:0;border-radius:6px;background:#0b5c78;color:#fff}button:disabled{opacity:.5}
-[hidden]{display:none!important}iframe{border:0;width:100%;height:85vh}
+[hidden]{display:none!important}#view{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:Canvas}#back{flex:none}iframe{border:0;width:100%;flex:1}
 </style></head>
 <body>
 <h1>UFSL scrutiny workspace</h1>
@@ -28,7 +28,7 @@ button{flex:1;font:inherit;padding:.6rem;border:0;border-radius:6px;background:#
 <button data-go="sg" disabled>Generate schedules</button>
 <button data-go="intake" disabled>Files read</button>
 </nav>
-<iframe id="core" title="UFSL engine" hidden></iframe>
+<div id="view" hidden><button id="back">← Back to workspace</button><iframe id="core" title="UFSL engine"></iframe></div>
 <script>
 const FROM='http://127.0.0.1:8090';
 const $=s=>document.querySelector(s),msg=$('#msg'),core=$('#core');
@@ -46,8 +46,17 @@ const go=tool=>core.contentWindow.location.hash='tool='+tool;
 async function add(files){
   await ready;
   const w=core.contentWindow;
+  // skip the engine's own town screen, which would cover the queries
+  for(let i=0;i<20;i++){
+    const off=w.document.getElementById('lp_off');
+    if(off){off.click();break}
+    await new Promise(r=>setTimeout(r,150));
+  }
   go('intake');
   w.routeFiles(files.map(f=>new w.File([f.data],f.name)));
+  await new Promise(r=>setTimeout(r,400));
+  w.document.querySelector('#ufsl_ep .x')?.click(); // welcome pop-up asking for files
+  go('ob');
   loaded=true;
   document.querySelectorAll('button[data-go]').forEach(b=>b.disabled=false);
   $('#views').hidden=false;
@@ -57,12 +66,13 @@ $('#more').onclick=()=>{
   $('#more').textContent=p.hidden?'Add files or manage towns':'Hide';
   $('#more').setAttribute('aria-expanded',!p.hidden);
 };
+$('#back').onclick=()=>$('#view').hidden=true;
 const fail=e=>msg.textContent=e.message;
 document.querySelectorAll('input:not(#open)').forEach(i=>i.onchange=()=>{
   if(!i.files.length) return;
   add([...i.files].map(f=>({data:f,name:f.name}))).then(()=>msg.textContent=i.files.length+' file(s) added. Check "Files read" before using the queries.').catch(fail);
 });
-document.querySelectorAll('button[data-go]').forEach(b=>b.onclick=()=>{go(b.dataset.go);core.hidden=false;core.scrollIntoView()});
+document.querySelectorAll('button[data-go]').forEach(b=>b.onclick=()=>{go(b.dataset.go);$('#view').hidden=false});
 const enc=new TextEncoder(),dec=new TextDecoder();
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
 const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
