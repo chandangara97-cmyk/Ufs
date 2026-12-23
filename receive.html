@@ -14,9 +14,13 @@ button{flex:1;font:inherit;padding:.6rem;border:0;border-radius:6px;background:#
 <div id="pw" hidden style="border:3px solid #0b5c78;border-radius:6px;padding:.6rem">
 <div>Password for this town file. Write it down now; it is not shown again.</div>
 <b id="code" style="font:1.5rem monospace;user-select:all"></b></div>
-<button id="more" style="width:100%" aria-expanded="false">Add files or manage towns</button>
+<div id="lock" hidden>
+<select id="town" aria-label="Saved town" style="width:100%;font:inherit;padding:.6rem"></select>
+<input id="key" type="password" placeholder="Town password" autocapitalize="characters" style="box-sizing:border-box;font:inherit;padding:.6rem;margin:.4rem 0">
+<button id="unlock" style="width:100%">Open scrutiny</button>
+</div>
+<button id="more" style="width:100%" aria-expanded="false">Other options</button>
 <div id="panel" hidden>
-<select id="town" style="width:100%;font:inherit;padding:.5rem"></select>
 <nav><button id="export">Download town file</button><button id="forget">Delete saved town</button></nav>
 <label>Open a downloaded town file<input type="file" id="open" accept=".town"></label>
 <label>1. Listing (portal CSV or Excel)<input type="file" multiple accept=".csv,.xls,.xlsx,.html,.htm"></label>
@@ -28,7 +32,7 @@ button{flex:1;font:inherit;padding:.6rem;border:0;border-radius:6px;background:#
 <button data-go="sg" disabled>Generate schedules</button>
 <button data-go="intake" disabled>Files read</button>
 </nav>
-<div id="view" hidden><button id="back">← Back to workspace</button><iframe id="core" title="UFSL engine"></iframe></div>
+<div id="view" hidden><button id="back">Town and file options</button><iframe id="core" title="UFSL engine"></iframe></div>
 <script>
 const FROM='http://127.0.0.1:8090';
 const $=s=>document.querySelector(s),msg=$('#msg'),core=$('#core');
@@ -56,14 +60,13 @@ async function add(files){
   w.routeFiles(files.map(f=>new w.File([f.data],f.name)));
   await new Promise(r=>setTimeout(r,400));
   w.document.querySelector('#ufsl_ep .x')?.click(); // welcome pop-up asking for files
-  go('ob');
   loaded=true;
   document.querySelectorAll('button[data-go]').forEach(b=>b.disabled=false);
   $('#views').hidden=false;
 }
 $('#more').onclick=()=>{
   const p=$('#panel');p.hidden=!p.hidden;
-  $('#more').textContent=p.hidden?'Add files or manage towns':'Hide';
+  $('#more').textContent=p.hidden?'Other options':'Hide';
   $('#more').setAttribute('aria-expanded',!p.hidden);
 };
 $('#back').onclick=()=>$('#view').hidden=true;
@@ -105,6 +108,7 @@ async function list(pick){
   $('#town').replaceChildren(...all.map(r=>new Option(r.id+', saved '+new Date(r.saved).toLocaleString(),r.id)));
   if(!all.length) $('#town').append(new Option('No saved town yet',''));
   if(pick) $('#town').value=pick;
+  $('#lock').hidden=!all.length;
   $('#export').disabled=$('#forget').disabled=!all.length;
   return all;
 }
@@ -113,14 +117,24 @@ async function show(payload,note){
   if(loaded){await load();loaded=false} // fresh engine, so nothing is doubled
   await add(payload.files.map(f=>({data:f.text,name:f.name})));
   msg.textContent=payload.count+' listing records and '+(payload.files.length-1)+' boundary files '+note;
+  go('dash');$('#view').hidden=false;
+  w_refresh();
 }
-async function openSaved(id){
+const w_refresh=()=>setTimeout(()=>[...core.contentWindow.document.querySelectorAll('button')].find(b=>b.textContent.trim()==='↻ Refresh')?.click(),800);
+async function openSaved(id,password){
   const rec=await store('readonly',s=>s.get(id));
-  if(rec) await show(await unlock(rec,rec.key),'opened from the copy saved '+new Date(rec.saved).toLocaleString()+'. Not live portal data.');
+  if(!rec) return;
+  msg.textContent='Opening…';
+  let payload;
+  try{payload=await unlock(rec,await makeKey(password,rec.salt))}catch(e){throw Error('Wrong password for this town.')}
+  $('#key').value='';
+  await show(payload,'opened from the copy saved '+new Date(rec.saved).toLocaleString()+'. Not live portal data.');
 }
 let queue=Promise.resolve();
 const run=fn=>queue=queue.then(fn).catch(fail);
-$('#town').onchange=()=>{$('#pw').hidden=true;run(()=>openSaved($('#town').value))};
+$('#town').onchange=()=>{$('#pw').hidden=true};
+$('#unlock').onclick=()=>{const p=$('#key').value.trim().toUpperCase();if(p)run(()=>openSaved($('#town').value,p))};
+$('#key').onkeydown=e=>{if(e.key==='Enter')$('#unlock').click()};
 $('#forget').onclick=async()=>{
   const b=$('#forget');
   if(b.textContent!=='Tap again to delete'){b.textContent='Tap again to delete';return}
@@ -154,7 +168,7 @@ addEventListener('message',async e=>{
 load().then(async()=>{
   msg.textContent='Add your files, or send them from the dashboard.';
   const all=await list();
-  if(all.length&&!window.opener) run(()=>openSaved(all[0].id));
+  if(all.length) msg.textContent='Enter the town password to open your saved records.';
   if(window.opener) window.opener.postMessage('ufsl-ready',FROM);
 }).catch(fail);
 </script></body></html>
